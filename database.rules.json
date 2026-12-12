@@ -23,7 +23,14 @@
           ".read": "auth != null",
           ".write": "(auth != null && root.child('schoolSecrets/'+$sid+'/adminCode').exists() && root.child('schools/'+$sid+'/admins/'+auth.uid).val() === root.child('schoolSecrets/'+$sid+'/adminCode').val())",
           "$staffId": {
-            ".validate": "newData.hasChildren(['name']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 30"
+            ".write": "auth != null && !data.exists() && newData.child('selfAdded').val() === true && newData.child('addedBy').val() === auth.uid",
+            ".validate": "newData.hasChildren(['name']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 30",
+            "position": {
+              ".validate": "newData.isString() && newData.val().length <= 30"
+            },
+            "category": {
+              ".validate": "newData.isString() && newData.val().length <= 20"
+            }
           }
         },
         "courses": {

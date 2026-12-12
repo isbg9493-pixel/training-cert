@@ -3,7 +3,7 @@ import { db, ref, set, update, push, onValue, serverTimestamp } from './fb.js';
 import { pdfToPageImages, MAX_PAGES } from './pdfpages.js';
 import { printRegister } from './register.js';
 import { downloadHwpx } from './hwpx.js';
-import { esc, toast, todayStr, schoolYear, dday, ddayLabel, ddayClass, fmtDate, fmtTime, isTarget, copyText, confirmBox } from './util.js';
+import { esc, toast, todayStr, schoolYear, dday, ddayLabel, ddayClass, fmtDate, fmtTime, isTarget, copyText, confirmBox, staffLabel } from './util.js';
 
 // ctx: { S, sid(), uid(), schedule(), staffList(), categories(), link(page), errToast(e) }
 export function meetingAdmin(ctx) {
@@ -82,7 +82,7 @@ export function meetingAdmin(ctx) {
     if (!rows.length) html += '<tr><td colspan="6" class="muted" style="text-align:center;padding:30px">해당하는 교직원이 없어요.</td></tr>';
     rows.forEach(function (s, i) {
       const sg = sign(m.id, s.id);
-      html += '<tr><td class="muted">' + (i + 1) + '</td><td class="nowrap"><b>' + esc(s.name) + '</b> <span class="muted small">' + esc(s.category || '') + '</span></td>' +
+      html += '<tr><td class="muted">' + (i + 1) + '</td><td class="nowrap"><b>' + esc(s.name) + '</b> <span class="muted small">' + esc(s.position || s.category || '') + '</span></td>' +
         '<td>' + (sg ? '<span class="badge st-approved">서명</span>' : '<span class="badge st-none">미서명</span>') + '</td>' +
         '<td>' + (sg ? '<img class="sig-img" src="' + esc(sg.sig) + '" alt="서명">' : '') + '</td>' +
         '<td class="nowrap small">' + (sg ? fmtTime(sg.signedAt) : '') + '</td>' +
@@ -120,7 +120,7 @@ export function meetingAdmin(ctx) {
   function registerPeople(m) {
     return targets(m).map(function (s, i) {
       const sg = sign(m.id, s.id);
-      return { no: i + 1, name: s.name, category: s.category, sig: sg ? sg.sig : null, signedAt: sg ? sg.signedAt : null };
+      return { no: i + 1, name: s.name, position: s.position || '', category: s.category, sig: sg ? sg.sig : null, signedAt: sg ? sg.signedAt : null };
     });
   }
 
@@ -175,7 +175,7 @@ export function meetingAdmin(ctx) {
         return '<label class="check"><input type="checkbox" name="cat" value="' + esc(k) + '"' + (tc[k] ? ' checked' : '') + '>' + esc(k) + '</label>';
       }).join('') + '</div>' +
       '<div data-tg="custom" class="mt-s"><div class="staff-picks">' + staff.map(function (s) {
-        return '<label class="check"><input type="checkbox" name="stf" value="' + esc(s.id) + '"' + (ts[s.id] ? ' checked' : '') + '>' + esc(s.name) + '</label>';
+        return '<label class="check"><input type="checkbox" name="stf" value="' + esc(s.id) + '"' + (ts[s.id] ? ' checked' : '') + '>' + esc(staffLabel(s)) + '</label>';
       }).join('') + '</div></div></div>' +
       '<label class="field"><span>연수자료 PDF ' + (id ? '(바꿀 때만 · 지금 ' + esc(m.pageCount || 0) + '쪽' + (m.docName ? ' · ' + esc(m.docName) : '') + ')' : '*') + '</span>' +
       '<input class="input" type="file" name="pdf" accept="application/pdf,.pdf" style="padding-top:6px">' +

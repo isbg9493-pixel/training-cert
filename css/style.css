@@ -243,7 +243,7 @@ dialog.dlg::backdrop { background: rgba(20, 28, 24, .45); }
   .rg-info th, .rg-sign th { background: #ededed; font-weight: 700; white-space: nowrap; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .rg-info th { width: 24mm; }
   .rg-sign td { height: 9.4mm; text-align: center; padding: 0 1mm; }
-  .rg-sign .n { width: 9mm; } .rg-sign .m { width: 22mm; } .rg-sign .s { width: auto; }
+  .rg-sign .n { width: 9mm; } .rg-sign .m { width: 28mm; line-height: 1.2; } .rg-sign .m small { display: block; font-size: 7.5pt; color: #333; } .rg-sign .s { width: auto; }
   .rg-sign img { max-height: 9mm; max-width: 44mm; vertical-align: middle; }
   .rg-cont { font-size: 10pt; margin-bottom: 3mm; }
   .rg-foot { display: flex; justify-content: space-between; font-size: 9pt; margin-top: 3mm; color: #333; }

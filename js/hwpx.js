@@ -144,9 +144,9 @@ function b64Size(dataUrl) {
 export function buildHwpxParts(info, people) {
   uid = 1000;
   const bins = [];
-  const W = { no: mm(9), name: mm(24), sig: mm(54) }; // 한 묶음 87mm × 2 = 174mm
+  const W = { no: mm(9), name: mm(30), sig: mm(48) }; // 한 묶음 87mm × 2 = 174mm
   const ROW_H = mm(14), HEAD_H = mm(8);
-  const SIG_MAX_W = mm(46), SIG_MAX_H = mm(11);
+  const SIG_MAX_W = mm(42), SIG_MAX_H = mm(11);
 
   const infoRows = [
     ['연 수 명', info.title], ['일    시', info.when], ['장    소', info.place || ''],
@@ -174,8 +174,8 @@ export function buildHwpxParts(info, people) {
   for (let i = 0; i < Math.max(half, 1); i++) {
     const a = people[i], b = people[i + half];
     rows.push([
-      { text: a ? a.no : '', width: W.no, height: ROW_H }, { text: a ? a.name : '', width: W.name, height: ROW_H }, sigCell(a),
-      { text: b ? b.no : '', width: W.no, height: ROW_H }, { text: b ? b.name : '', width: W.name, height: ROW_H }, sigCell(b)
+      { text: a ? a.no : '', width: W.no, height: ROW_H }, { text: a ? (a.position ? a.position + ' ' : '') + a.name : '', width: W.name, height: ROW_H }, sigCell(a),
+      { text: b ? b.no : '', width: W.no, height: ROW_H }, { text: b ? (b.position ? b.position + ' ' : '') + b.name : '', width: W.name, height: ROW_H }, sigCell(b)
     ]);
   }
 

@@ -3,7 +3,8 @@ import { configReady, db, ref, get, set, update, push, onValue, ensureAuth, isDe
 import { STAFF_CATEGORIES, XLSX_URL } from './config.js';
 import {
   $, esc, getParam, store, toast, todayStr, schoolYear, dday, ddayLabel, ddayClass, fmtDate, fmtTime,
-  normName, courseScore, TITLE_OK, isTarget, sortStaff, stateBadge, STATE_LABEL, copyText, confirmBox, promptBox
+  normName, courseScore, TITLE_OK, isTarget, sortStaff, stateBadge, STATE_LABEL, copyText, confirmBox, promptBox,
+  staffLabel, parseStaffLine
 } from './util.js';
 import { meetingAdmin } from './meeting-admin.js';
 
@@ -238,7 +239,7 @@ function renderCourseBoard(c) {
     if (state === 'auto' || state === 'check') act = '<button class="btn sm primary" data-act="approve" data-s="' + esc(s.id) + '">승인</button> <button class="btn sm" data-act="return" data-s="' + esc(s.id) + '">반려</button>';
     if (state === 'approved') act = '<button class="btn sm ghost" data-act="unapprove" data-s="' + esc(s.id) + '">승인 취소</button>';
     if (state !== 'none') act += ' <button class="btn sm ghost" data-act="edit" data-s="' + esc(s.id) + '">수정</button> <button class="btn sm ghost text-red" data-act="del" data-s="' + esc(s.id) + '">삭제</button>';
-    html += '<tr><td class="nowrap"><b>' + esc(s.name) + '</b> <span class="muted small">' + esc(s.category || '') + '</span></td>' +
+    html += '<tr><td class="nowrap"><b>' + esc(s.name) + '</b> <span class="muted small">' + esc(s.position || s.category || '') + '</span></td>' +
       '<td class="nowrap">' + stateBadge(state) + (state === 'returned' && x.memo ? '<div class="muted small ellip" title="' + esc(x.memo) + '">' + esc(x.memo) + '</div>' : '') + '</td>' +
       '<td class="nowrap">' + esc(b.courseNo || '') + (b.courseNo && dup[String(b.courseNo).trim()] ? '<span class="flag">번호 중복</span>' : '') + '</td>' +
       '<td><div class="ellip' + (b.courseName && score < TITLE_OK ? ' mismatch' : '') + '" title="' + esc(b.courseName || '') + '">' + esc(b.courseName || '') + '</div></td>' +
@@ -265,14 +266,14 @@ function renderMatrix(list) {
   const staff = staffList();
   let html = '<div class="row between mb"><span class="muted small">✓ 완료 · ! 확인 필요 · ↺ 반려 · ○ 미제출 · – 대상 아님 &nbsp; 칸을 누르면 해당 연수로 가요.</span>' +
     '<button class="btn" data-act="exportMatrix">엑셀로 내보내기</button></div>';
-  html += '<div class="table-wrap"><table class="tbl matrix"><thead><tr><th>이름</th><th>구분</th>' + req.map(function (c) {
+  html += '<div class="table-wrap"><table class="tbl matrix"><thead><tr><th>이름</th><th>직책</th>' + req.map(function (c) {
     const d = dday(c.deadline);
     return '<th class="ctitle" data-act="goCourse" data-id="' + esc(c.id) + '" title="' + esc(c.title) + '">' + esc(c.title) +
       '<div class="dday ' + ddayClass(d) + '">' + ddayLabel(d) + '</div></th>';
   }).join('') + '<th>미완료</th></tr></thead><tbody>';
   staff.forEach(function (s) {
     let left = 0;
-    html += '<tr><td class="nowrap"><b>' + esc(s.name) + '</b></td><td class="small muted">' + esc(s.category || '') + '</td>' + req.map(function (c) {
+    html += '<tr><td class="nowrap"><b>' + esc(s.name) + '</b></td><td class="small muted">' + esc(s.position || s.category || '') + '</td>' + req.map(function (c) {
       if (!isTarget(c, s)) return '<td class="cell c-na">–</td>';
       const x = stateOf(c.id, s.id);
       if (!isDone(x)) left++;
@@ -312,22 +313,29 @@ function renderCourses() {
 // ─ 교직원 명단
 function renderStaff() {
   const list = staffList(), cats = categories();
-  let html = '<div class="card"><h3>교직원 추가</h3><p class="muted small">한 줄에 한 명씩. 「이름, 구분」으로 쓰면 구분도 같이 들어가요(예: 박광호, 교사). 엑셀에서 두 칸을 복사해 붙여넣어도 돼요.</p>' +
-    '<div class="row mt-s" style="align-items:flex-start"><textarea id="bulk" class="input grow" placeholder="박광호, 교사&#10;김민지, 교육공무직&#10;이수진"></textarea>' +
-    '<div style="width:200px"><label class="field"><span>구분이 없으면</span><select id="bulkCat" class="input">' +
-    cats.map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('') + '</select></label>' +
+  const pending = list.filter(function (s) { return s.selfAdded; });
+  let html = '<div class="card"><h3>교직원 추가</h3><p class="muted small">한 줄에 한 명씩 「직책 이름」으로 써 주세요(예: 교감 김철수, 5-1 담임 박광호). ' +
+    '엑셀에서 「직책 | 이름 | 구분」 칸을 복사해 붙여넣어도 돼요. 구분(교사·교육공무직·행정직)은 직책을 보고 자동으로 정해요.</p>' +
+    '<div class="row mt-s" style="align-items:flex-start"><textarea id="bulk" class="input grow" placeholder="교장 홍길동&#10;교감 김철수&#10;5-1 담임 박광호&#10;행정실장 최민수&#10;조리실무사 정수빈"></textarea>' +
+    '<div style="width:200px"><label class="field"><span>구분을 모르면</span><select id="bulkCat" class="input">' +
+    cats.map(function (c) { return '<option' + (c === '교사' ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select></label>' +
     '<button class="btn primary mt" style="width:100%" data-act="bulkAdd">명단에 추가</button></div></div></div>';
-  html += '<div class="section-title"><h2>교직원 ' + list.length + '명</h2><span class="muted small">이름·구분을 고치면 바로 저장돼요.</span></div>';
+  if (pending.length) html += '<div class="notice warn mt">교직원이 직접 추가한 사람이 ' + pending.length + '명 있어요: ' + pending.map(function (s) { return esc(staffLabel(s)); }).join(', ') +
+    '. 맞으면 「확인」, 잘못 들어왔으면 「삭제」를 눌러 주세요.</div>';
+  html += '<div class="section-title"><h2>교직원 ' + list.length + '명</h2><span class="muted small">고치면 바로 저장돼요. 교직원 화면 드롭다운에 「직책 이름」으로 보여요.</span></div>';
   if (!list.length) return html + '<div class="card empty"><b>아직 명단이 없어요</b></div>';
-  html += '<div class="table-wrap"><table class="tbl"><thead><tr><th style="width:60px">#</th><th>이름</th><th>구분</th><th>제출한 연수</th><th></th></tr></thead><tbody>';
+  html += '<div class="table-wrap"><table class="tbl"><thead><tr><th style="width:50px">#</th><th>직책</th><th>이름</th><th>구분</th><th>이수 제출</th><th></th></tr></thead><tbody>';
   list.forEach(function (s, i) {
     let cnt = 0; Object.keys(S.status).forEach(function (cid) { if (S.status[cid][s.id]) cnt++; });
     html += '<tr><td class="muted">' + (i + 1) + '</td>' +
-      '<td><input class="input" style="max-width:200px" data-staff-name="' + esc(s.id) + '" value="' + esc(s.name) + '" maxlength="30"></td>' +
-      '<td><select class="input" style="max-width:180px" data-staff-cat="' + esc(s.id) + '">' + cats.map(function (c) {
+      '<td><input class="input" style="max-width:180px" data-staff-pos="' + esc(s.id) + '" value="' + esc(s.position || '') + '" maxlength="30" placeholder="직책"></td>' +
+      '<td class="nowrap"><input class="input" style="max-width:140px" data-staff-name="' + esc(s.id) + '" value="' + esc(s.name) + '" maxlength="30">' +
+      (s.selfAdded ? ' <span class="badge st-check">직접 추가</span>' : '') + '</td>' +
+      '<td><select class="input" style="max-width:150px" data-staff-cat="' + esc(s.id) + '">' + cats.map(function (c) {
         return '<option' + (c === (s.category || '기타') ? ' selected' : '') + '>' + esc(c) + '</option>';
       }).join('') + '</select></td><td class="num">' + cnt + '</td>' +
-      '<td class="actions"><button class="btn sm ghost text-red" data-act="delStaff" data-id="' + esc(s.id) + '">삭제</button></td></tr>';
+      '<td class="actions">' + (s.selfAdded ? '<button class="btn sm" data-act="okStaff" data-id="' + esc(s.id) + '">확인</button> ' : '') +
+      '<button class="btn sm ghost text-red" data-act="delStaff" data-id="' + esc(s.id) + '">삭제</button></td></tr>';
   });
   return html + '</tbody></table></div>';
 }
@@ -358,6 +366,12 @@ function onChange(e) {
     if (!name) { t.value = S.staff[id].name; return toast('이름을 비울 수 없어요.', 'err'); }
     if (name === S.staff[id].name) return;
     update(ref(db, 'schools/' + S.sid + '/staff/' + id), { name: name }).then(function () { toast('저장했어요.', 'ok'); }, errToast);
+    return;
+  }
+  if (t.dataset.staffPos !== undefined) {
+    const pid = t.dataset.staffPos, pv = t.value.trim().slice(0, 30);
+    if (pv === (S.staff[pid].position || '')) return;
+    update(ref(db, 'schools/' + S.sid + '/staff/' + pid), { position: pv || null }).then(function () { toast('저장했어요.', 'ok'); }, errToast);
     return;
   }
   if (t.dataset.staffCat) update(ref(db, 'schools/' + S.sid + '/staff/' + t.dataset.staffCat), { category: t.value }).then(function () { toast('저장했어요.', 'ok'); }, errToast);
@@ -391,6 +405,7 @@ function onClick(e) {
     direct: function () { subDialog(cid, staffId, true); },
     bulkAdd: bulkAdd,
     delStaff: function () { deleteStaff(b.dataset.id); },
+    okStaff: function () { update(ref(db, 'schools/' + S.sid + '/staff/' + b.dataset.id), { selfAdded: null, addedBy: null }).then(function () { toast('확인했어요.', 'ok'); }, errToast); },
     saveName: saveSchoolName,
     copy: function () { copyText(b.dataset.v).then(function () { toast('복사했어요.', 'ok'); }); },
     changeCode: changeCode
@@ -422,7 +437,7 @@ function courseDialog(id) {
       return '<label class="check"><input type="checkbox" name="cat" value="' + esc(k) + '"' + (tc[k] ? ' checked' : '') + '>' + esc(k) + '</label>';
     }).join('') + '</div>' +
     '<div data-tg="custom" class="mt-s"><div class="row mb" style="margin-bottom:6px"><button type="button" class="btn sm" data-all="1">모두 선택</button><button type="button" class="btn sm" data-all="0">모두 해제</button></div><div class="staff-picks">' + staff.map(function (s) {
-      return '<label class="check"><input type="checkbox" name="stf" value="' + esc(s.id) + '"' + (ts[s.id] ? ' checked' : '') + '>' + esc(s.name) + '</label>';
+      return '<label class="check"><input type="checkbox" name="stf" value="' + esc(s.id) + '"' + (ts[s.id] ? ' checked' : '') + '>' + esc(staffLabel(s)) + '</label>';
     }).join('') + '</div></div></div>' +
     '<label class="field"><span>인정 키워드 (선택)</span><input class="input" name="keywords" maxlength="200" value="' + esc(c.keywords || '') + '" placeholder="쉼표로 구분 · 예: 개인정보, 정보보안">' +
     '<span class="muted small" style="font-weight:400;margin-top:4px">이수증 연수명에 이 단어가 들어가면 같은 연수로 자동 인정해요. 연수명이 해마다·기관마다 다를 때 써요.</span></label>' +
@@ -554,19 +569,19 @@ function subDialog(cid, staffId, isNew) {
 
 // ── 명단 ──
 function bulkAdd() {
-  const text = $('#bulk').value, def = $('#bulkCat').value;
+  const text = $('#bulk').value, def = $('#bulkCat').value, cats = categories();
   const lines = text.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
-  if (!lines.length) return toast('이름을 입력해 주세요.', 'err');
+  if (!lines.length) return toast('「직책 이름」을 입력해 주세요.', 'err');
   const exist = {}; Object.keys(S.staff).forEach(function (id) { exist[normName(S.staff[id].name)] = true; });
   const u = {}; let added = 0; const skipped = [];
   lines.forEach(function (l) {
-    const parts = l.split(/[,\t]/).map(function (p) { return p.trim(); });
-    const name = parts[0].slice(0, 30); const cat = (parts[1] || def).slice(0, 20);
-    if (!name) return;
-    if (exist[normName(name)]) { skipped.push(name); return; }
-    exist[normName(name)] = true;
+    const r = parseStaffLine(l, cats); if (!r) return;
+    if (exist[normName(r.name)]) { skipped.push(r.name); return; }
+    exist[normName(r.name)] = true;
     const key = push(ref(db, 'schools/' + S.sid + '/staff')).key;
-    u['schools/' + S.sid + '/staff/' + key] = { name: name, category: cat, order: Date.now() + added };
+    const row = { name: r.name, category: r.category || def, order: Date.now() + added };
+    if (r.position) row.position = r.position;
+    u['schools/' + S.sid + '/staff/' + key] = row;
     added++;
   });
   if (!added) return toast('이미 있는 이름이에요: ' + skipped.join(', '), 'err');
@@ -617,14 +632,14 @@ function copyMissing() {
 }
 
 function courseRows(c) {
-  const rows = [['번호', '이름', '구분', '상태', '연수번호', '이수증 연수명', '이수시간', '학점', '연수기관', '이수자 성명', '이수일', '제출일시', '인식 방법', '비고']];
+  const rows = [['번호', '이름', '직책', '구분', '상태', '연수번호', '이수증 연수명', '이수시간', '학점', '연수기관', '이수자 성명', '이수일', '제출일시', '인식 방법', '비고']];
   targets(c).forEach(function (s, i) {
     const x = st(c.id, s.id), b = sb(c.id, s.id) || {}, ck = b.checks || {};
     const notes = [];
     if (b.traineeName && normName(b.traineeName) !== normName(s.name)) notes.push('성명 불일치');
     if (ck.late) notes.push('지각 제출');
     if (x && x.state === 'returned' && x.memo) notes.push('반려: ' + x.memo);
-    rows.push([i + 1, s.name, s.category || '', STATE_LABEL[x ? x.state : 'none'], b.courseNo || '', b.courseName || '',
+    rows.push([i + 1, s.name, s.position || '', s.category || '', STATE_LABEL[x ? x.state : 'none'], b.courseNo || '', b.courseName || '',
       b.hours !== undefined ? b.hours : '', b.credits !== undefined ? b.credits : '', b.org || '', b.traineeName || '', b.completedDate || '',
       b.submittedAt ? new Date(b.submittedAt).toLocaleString('ko-KR') : '', { pdf: 'PDF', ai: 'AI', manual: '직접', admin: '담당자 입력' }[b.method] || '', notes.join(', ')]);
   });
@@ -633,7 +648,7 @@ function courseRows(c) {
 function exportCourse(c) { downloadBook([{ name: c.title, rows: courseRows(c) }], (S.info.name || '') + '_' + c.title + '_이수현황_' + todayStr()); }
 function exportMatrix() {
   const req = coursesOf(S.year).filter(function (c) { return c.required; });
-  const head = ['이름', '구분'].concat(req.map(function (c) { return c.title; })).concat(['미완료 수']);
+  const head = ['이름', '직책'].concat(req.map(function (c) { return c.title; })).concat(['미완료 수']);
   const rows = [head];
   staffList().forEach(function (s) {
     let left = 0;
@@ -642,7 +657,7 @@ function exportMatrix() {
       const x = stateOf(c.id, s.id); if (!isDone(x)) left++;
       return isDone(x) ? 'O' : STATE_LABEL[x];
     });
-    rows.push([s.name, s.category || ''].concat(cells).concat([left]));
+    rows.push([s.name, s.position || s.category || ''].concat(cells).concat([left]));
   });
   const sheets = [{ name: '필수연수 현황', rows: rows }].concat(req.map(function (c) { return { name: c.title, rows: courseRows(c) }; }));
   downloadBook(sheets, (S.info.name || '') + '_' + S.year + '학년도_필수연수_현황_' + todayStr());

@@ -35,7 +35,8 @@
 schools/{sid}/info        {name, owner(uid), createdAt}
 schools/{sid}/admins/{uid} = 관리자 코드 문자열   ← 규칙이 비밀 코드와 비교
 schools/{sid}/settings    {aiEnabled(bool)}
-schools/{sid}/staff/{staffId}   {name, category, order}
+schools/{sid}/staff/{staffId}   {name, position(직책), category(교사/교육공무직/행정직/기타), order,
+                                 selfAdded, addedBy(uid)}   ← 교직원이 스스로 추가하면 selfAdded:true
 schools/{sid}/courses/{cid}     {title, year, required, manager, deadline(YYYY-MM-DD),
                                  minHours, keywords, note, open, archived,
                                  targetType('all'|'category'|'custom'),
@@ -55,6 +56,8 @@ meetingPages/{sid}/{mid}/{n}    'data:image/jpeg;base64,...' (쪽 그림, 1쪽 =
 signs/{sid}/{mid}/{staffId}     {uid, staffName, sig('data:image/png;base64,...'), signedAt, viewedAll:true, pages}
 signState/{sid}/{mid}/{staffId} {uid, at}   ← 교직원이 자기 서명 여부만 확인하는 공개 표시
 ```
+- 명단: 담당자는 「직책 이름」 줄 단위로 붙여넣기(`parseStaffLine`), 구분은 직책으로 추측(`guessCategory`).
+  교직원은 드롭다운(「직책 이름」)에서 고르고, 없으면 새 항목만 추가 가능(기존 항목 수정 불가). 담당자가 「확인」하면 selfAdded 해제.
 - 서명 이미지는 개인정보: signs는 담당자와 본인(uid)만 읽기 가능.
 - 교직원은 자기 uid 서명만 다시 쓸 수 있음(삭제는 담당자만). 서명 받기를 닫으면(open=false) 서명 불가.
 - submissions 키를 추가하면 **반드시 `database.rules.json`의 필드 목록에도 추가**(모르는 키는 거부됨).

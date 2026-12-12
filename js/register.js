@@ -40,6 +40,6 @@ export function printRegister(info, people) {
 
 function cell(p) {
   if (!p) return '<td class="n"></td><td class="m"></td><td class="s"></td>';
-  return '<td class="n">' + esc(p.no) + '</td><td class="m">' + esc(p.name) + '</td>' +
+  return '<td class="n">' + esc(p.no) + '</td><td class="m">' + (p.position ? '<small>' + esc(p.position) + '</small>' : '') + esc(p.name) + '</td>' +
     '<td class="s">' + (p.sig ? '<img src="' + esc(p.sig) + '" alt="서명">' : '') + '</td>';
 }

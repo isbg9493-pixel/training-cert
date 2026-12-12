@@ -1,9 +1,9 @@
 // js/teacher.js — 교직원 제출 화면 (index.html?s=학교ID)
-import { configReady, db, ref, onValue, update, ensureAuth, isDenied, serverTimestamp } from './fb.js';
+import { configReady, db, ref, onValue, update, set, push, ensureAuth, isDenied, serverTimestamp } from './fb.js';
 import { extractCertificate, checkFile } from './extract.js';
 import {
   $, esc, getParam, store, toast, todayStr, dday, ddayLabel, ddayClass, fmtDate, fmtTime,
-  normName, courseScore, TITLE_OK, isTarget, sortStaff, stateBadge, confirmBox
+  normName, courseScore, TITLE_OK, isTarget, sortStaff, stateBadge, confirmBox, staffLabel, guessCategory
 } from './util.js';
 import { STAFF_CATEGORIES } from './config.js';
 import { mountMeetings } from './meeting-teacher.js';
@@ -69,41 +69,73 @@ function route() {
   syncStatusSubs();
 }
 
-// ── 이름 고르기 ──
+// ── 이름 고르기 (드롭다운 + 직접 추가) ──
 function renderPick() {
   $('#topRight').innerHTML = '';
   const list = staffList();
-  if (!list.length) return fail('교직원 명단이 비어 있어요', '담당자 선생님이 명단을 등록하면 제출할 수 있어요.');
   app.className = 'wrap narrow';
+  const groups = {};
+  list.forEach(function (s) { const c = s.category || '기타'; (groups[c] = groups[c] || []).push(s); });
+  const cats = STAFF_CATEGORIES.concat(Object.keys(groups).filter(function (c) { return STAFF_CATEGORIES.indexOf(c) < 0; }));
+  const opts = cats.filter(function (c) { return groups[c]; }).map(function (c) {
+    return '<optgroup label="' + esc(c) + '">' + groups[c].map(function (s) {
+      return '<option value="' + esc(s.id) + '">' + esc(staffLabel(s)) + '</option>';
+    }).join('') + '</optgroup>';
+  }).join('');
   app.innerHTML =
-    '<div class="card"><h2>누구신가요?</h2><p class="muted small">본인 이름을 골라 주세요. 이 컴퓨터에서는 다음부터 자동으로 선택돼요.</p>' +
-    '<input id="nameSearch" class="input mt" placeholder="이름 검색" autocomplete="off"><div id="nameList"></div></div>';
-  const draw = function () {
-    const q = normName($('#nameSearch').value);
-    const shown = list.filter(function (s) { return !q || normName(s.name).indexOf(q) >= 0; });
-    let html = '', cat = null;
-    shown.forEach(function (s) {
-      const c = s.category || '기타';
-      if (c !== cat) { if (cat !== null) html += '</div>'; html += '<div class="cat-label">' + esc(c) + '</div><div class="name-grid">'; cat = c; }
-      html += '<button class="name-btn" data-id="' + esc(s.id) + '">' + esc(s.name) + '</button>';
-    });
-    if (cat !== null) html += '</div>';
-    $('#nameList').innerHTML = html || '<p class="muted mt">찾는 이름이 없어요. 담당자 선생님께 명단 등록을 요청해 주세요.</p>';
-  };
-  draw();
-  $('#nameSearch').addEventListener('input', draw);
-  $('#nameList').addEventListener('click', function (e) {
-    const b = e.target.closest('.name-btn'); if (!b) return;
-    S.me = b.dataset.id; store.set('me:' + S.sid, S.me); route();
-  });
-  $('#nameSearch').focus();
+    '<div class="card"><h2>누구신가요?</h2><p class="muted small">목록에서 본인을 골라 주세요. 이 컴퓨터에서는 다음부터 자동으로 선택돼요.</p>' +
+    (list.length ? '<div class="row mt"><select id="meSel" class="input grow" style="height:44px;font-size:16px"><option value="">— 직책 · 이름 고르기 —</option>' + opts + '</select>' +
+      '<button id="meGo" class="btn primary" style="height:44px">시작하기</button></div>'
+      : '<div class="notice warn mt">아직 교직원 명단이 없어요. 아래에서 직접 추가할 수 있어요.</div>') +
+    '<div class="hr"></div>' +
+    '<button id="addToggle" class="btn ghost">목록에 제 이름이 없어요 → 직접 추가</button>' +
+    '<div id="addBox" style="display:' + (list.length ? 'none' : 'block') + '" class="mt">' +
+    '<div class="grid3"><label class="field"><span>직책</span><input id="addPos" class="input" maxlength="30" placeholder="예: 5-1 담임, 교무실무사"></label>' +
+    '<label class="field"><span>이름 *</span><input id="addName" class="input" maxlength="30" placeholder="예: 박광호"></label>' +
+    '<label class="field"><span>구분</span><select id="addCat" class="input">' + STAFF_CATEGORIES.map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('') + '</select></label></div>' +
+    '<p class="muted small mt-s">추가하면 담당자 화면에 「직접 추가」로 표시돼요. 대상을 직접 골라 둔 연수는 담당자가 넣어 줘야 보여요.</p>' +
+    '<button id="addGo" class="btn primary mt">추가하고 시작하기</button></div></div>';
+
+  const sel = $('#meSel');
+  if (sel) {
+    sel.addEventListener('keydown', function (e) { if (e.key === 'Enter' && sel.value) choose(sel.value); });
+    $('#meGo').onclick = function () { if (!sel.value) return toast('본인을 골라 주세요.', 'err'); choose(sel.value); };
+    sel.focus();
+  }
+  $('#addToggle').onclick = function () { const box = $('#addBox'); box.style.display = box.style.display === 'none' ? 'block' : 'none'; if (box.style.display === 'block') $('#addName').focus(); };
+  $('#addPos').addEventListener('change', function () { const g = guessCategory($('#addPos').value); if (g) $('#addCat').value = g; });
+  $('#addGo').onclick = selfAdd;
+}
+
+function choose(id) { S.me = id; store.set('me:' + S.sid, id); route(); }
+
+async function selfAdd() {
+  const name = $('#addName').value.trim(), position = $('#addPos').value.trim(), category = $('#addCat').value;
+  if (!/^[가-힣A-Za-z][가-힣A-Za-z .]{1,29}$/.test(name)) return toast('이름을 확인해 주세요.', 'err');
+  const same = staffList().filter(function (s) { return normName(s.name) === normName(name); });
+  if (same.length) {
+    if (!(await confirmBox('같은 이름이 이미 있어요: ' + same.map(staffLabel).join(', ') + '\n본인이면 목록에서 골라 주세요. 그래도 새로 추가할까요?', '새로 추가'))) return;
+  }
+  const btn = $('#addGo'); btn.disabled = true;
+  try {
+    const r = push(ref(db, 'schools/' + S.sid + '/staff'));
+    const row = { name: name, category: category, order: Date.now(), selfAdded: true, addedBy: S.user.uid };
+    if (position) row.position = position.slice(0, 30);
+    await set(r, row);
+    toast('추가했어요. 반가워요!', 'ok');
+    S.staff[r.key] = row;
+    choose(r.key);
+  } catch (e) {
+    console.error(e); btn.disabled = false;
+    toast(isDenied(e) ? '추가할 수 없어요. 담당자에게 명단 등록을 요청해 주세요.' : '추가 실패: 네트워크를 확인해 주세요.', 'err');
+  }
 }
 
 // ── 메인 ──
 function renderMain() {
   const me = meObj();
   app.className = 'wrap';
-  $('#topRight').innerHTML = '<span><b>' + esc(me.name) + '</b> 선생님</span><button class="btn sm ghost" id="changeMe">이름 바꾸기</button>';
+  $('#topRight').innerHTML = '<span>' + (me.position ? '<span class="muted">' + esc(me.position) + '</span> ' : '') + '<b>' + esc(me.name) + '</b> 님</span><button class="btn sm ghost" id="changeMe">다른 사람으로</button>';
   $('#changeMe').onclick = function () { S.me = null; store.del('me:' + S.sid); S.reviews = []; if (S.meet) { S.meet.destroy(); S.meet = null; } route(); };
   app.innerHTML =
     '<div class="tabs inline mb"><button class="tab" data-ttab="cert">연수 이수증 제출</button><button class="tab" data-ttab="meet">교내연수 서명 <span id="meetCount"></span></button></div>' +

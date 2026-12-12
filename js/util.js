@@ -112,6 +112,8 @@ export function sortStaff(list, cats) {
     const ca = cats.indexOf(a.category), cb = cats.indexOf(b.category);
     const ia = ca < 0 ? 99 : ca, ib = cb < 0 ? 99 : cb;
     if (ia !== ib) return ia - ib;
+    const ra = rank(a.position), rb = rank(b.position);
+    if (ra !== rb) return ra - rb;
     return String(a.name).localeCompare(String(b.name), 'ko');
   });
 }
@@ -166,4 +168,44 @@ export function promptBox(msg, placeholder, okText) {
     d.addEventListener('cancel', function () { d.remove(); resolve(null); });
     d.showModal(); inp.focus();
   });
+}
+
+// ── 직책 ──
+export function staffLabel(s) { return s ? ((s.position ? s.position + ' ' : '') + (s.name || '')) : ''; }
+
+// 직책으로 구분 추측 (없으면 '')
+export function guessCategory(position) {
+  const p = String(position || '');
+  if (!p) return '';
+  if (/교사/.test(p)) return '교사';
+  if (/(실무|조리|돌봄|공무직|지킴이|전담사|교무행정|통학|배움터|사서|영양사|당직|청소|미화)/.test(p)) return '교육공무직';
+  if (/(행정실장|주무관|서기|행정|시설관리)/.test(p)) return '행정직';
+  if (/(교장|교감|담임|부장|수석|전담|보건)/.test(p)) return '교사';
+  return '';
+}
+
+// 명단 한 줄 → {name, position, category}
+// "교감 김철수" / "교감, 김철수" / "교감, 김철수, 교사" / "김철수, 교사"(예전 형식) / "김철수"
+export function parseStaffLine(line, cats) {
+  const parts = String(line).split(/[,\t]/).map(function (p) { return p.trim(); }).filter(Boolean);
+  if (!parts.length) return null;
+  let name = '', position = '', category = '';
+  const splitSpace = function (t) {
+    const tok = t.split(/\s+/).filter(Boolean);
+    return tok.length === 1 ? { name: tok[0], position: '' } : { name: tok[tok.length - 1], position: tok.slice(0, -1).join(' ') };
+  };
+  if (parts.length === 1) { const r = splitSpace(parts[0]); name = r.name; position = r.position; }
+  else if (parts.length === 2 && cats.indexOf(parts[1]) >= 0) { const r = splitSpace(parts[0]); name = r.name; position = r.position; category = parts[1]; }
+  else { position = parts[0]; name = parts[1]; category = parts[2] || ''; }
+  if (!name) return null;
+  return { name: name.slice(0, 30), position: position.slice(0, 30), category: (category || guessCategory(position)).slice(0, 20) };
+}
+
+function rank(p) {
+  p = String(p || '');
+  if (/^교장/.test(p)) return 0;
+  if (/^교감/.test(p)) return 1;
+  if (/행정실장/.test(p)) return 2;
+  if (/부장|수석/.test(p)) return 3;
+  return 5;
 }
