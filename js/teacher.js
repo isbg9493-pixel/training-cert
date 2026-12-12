@@ -6,11 +6,13 @@ import {
   normName, courseScore, TITLE_OK, isTarget, sortStaff, stateBadge, confirmBox
 } from './util.js';
 import { STAFF_CATEGORIES } from './config.js';
+import { mountMeetings } from './meeting-teacher.js';
 
 const app = $('#app');
 const S = {
   sid: getParam('s'), user: null, info: null, settings: {}, staff: {}, courses: {},
-  me: null, status: {}, statusSubs: {}, reviews: [], preselect: null, loaded: { staff: false, courses: false }
+  me: null, status: {}, statusSubs: {}, reviews: [], preselect: null, loaded: { staff: false, courses: false },
+  tab: getParam('tab') === 'meet' ? 'meet' : 'cert', meet: null
 };
 let reviewSeq = 0;
 
@@ -63,7 +65,7 @@ function route() {
   const me = meObj();
   if (!me) { routed = 'pick'; renderPick(); return; }
   if (routed !== 'main:' + me.id) { routed = 'main:' + me.id; renderMain(); }
-  else { renderCourses(); renderReviews(); }
+  else { renderCourses(); renderReviews(); if (S.meet) S.meet.refresh(); }
   syncStatusSubs();
 }
 
@@ -102,8 +104,10 @@ function renderMain() {
   const me = meObj();
   app.className = 'wrap';
   $('#topRight').innerHTML = '<span><b>' + esc(me.name) + '</b> 선생님</span><button class="btn sm ghost" id="changeMe">이름 바꾸기</button>';
-  $('#changeMe').onclick = function () { S.me = null; store.del('me:' + S.sid); S.reviews = []; route(); };
+  $('#changeMe').onclick = function () { S.me = null; store.del('me:' + S.sid); S.reviews = []; if (S.meet) { S.meet.destroy(); S.meet = null; } route(); };
   app.innerHTML =
+    '<div class="tabs inline mb"><button class="tab" data-ttab="cert">연수 이수증 제출</button><button class="tab" data-ttab="meet">교내연수 서명 <span id="meetCount"></span></button></div>' +
+    '<div id="paneMeet"></div><div id="paneCert">' +
     '<div class="section-title" style="margin-top:0"><h2>내 연수</h2><span class="muted small">필수연수가 먼저 보여요</span></div>' +
     '<div id="courses"></div>' +
     '<div class="section-title"><h2>이수증 올리기</h2></div>' +
@@ -111,7 +115,15 @@ function renderMain() {
     '<p>PDF · JPG · PNG, 여러 개 한꺼번에 가능 · 연수명을 보고 어느 연수인지 자동으로 맞춰요</p></div>' +
     '<div id="uploadNote"></div>' +
     '<input type="file" id="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" hidden>' +
-    '<div id="reviews" class="mt"></div>';
+    '<div id="reviews" class="mt"></div></div>';
+  app.querySelectorAll('[data-ttab]').forEach(function (b) { b.onclick = function () { S.tab = b.dataset.ttab; showTab(); }; });
+  if (S.meet) S.meet.destroy();
+  S.meet = mountMeetings({
+    sid: S.sid, uid: S.user.uid, box: $('#paneMeet'),
+    getMe: function () { return meObj(); },
+    onCount: function (n) { const el = $('#meetCount'); if (el) el.innerHTML = n ? '<span class="badge st-returned" style="margin-left:4px">' + n + '</span>' : ''; }
+  });
+  showTab();
 
   const drop = $('#drop'), file = $('#file');
   drop.onclick = function () { S.preselect = null; file.click(); };
@@ -128,6 +140,12 @@ function renderMain() {
   $('#reviews').addEventListener('input', onReviewInput);
   $('#reviews').addEventListener('change', onReviewChange);
   renderCourses(); renderUploadNote(); renderReviews();
+}
+
+function showTab() {
+  app.querySelectorAll('[data-ttab]').forEach(function (b) { b.classList.toggle('on', b.dataset.ttab === S.tab); });
+  $('#paneCert').style.display = S.tab === 'cert' ? '' : 'none';
+  $('#paneMeet').style.display = S.tab === 'meet' ? '' : 'none';
 }
 
 function renderUploadNote() {

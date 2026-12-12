@@ -19,6 +19,7 @@ export const APP_CHECK_KEY = '6LeAD0YuAAAAAF7ig1j5zvTIs4WB_Mu7mL_9Nn3r';
 export const GEMINI_MODELS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-flash-lite-latest'];
 
 export const PDFJS_BASE = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/';
+export const JSZIP_URL = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm';
 export const XLSX_URL = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs';
 
 export const APP_NAME = '이수증 모음함';

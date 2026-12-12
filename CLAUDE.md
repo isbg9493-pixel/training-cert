@@ -23,6 +23,11 @@
 | `js/extract.js` | 파일 → 글자/이미지 → parse 또는 Gemini |
 | `js/util.js` | 공통 도우미(이스케이프, 토스트, D-day, 유사도 등) |
 | `css/style.css` | 디자인 시스템 |
+| `js/meeting-admin.js` | 담당자 '교내연수' 탭: 연수 만들기(PDF→쪽 이미지), 서명 현황, 등록부 출력 |
+| `js/meeting-teacher.js` | 교직원 '교내연수 서명' 탭: 자료 열람(끝까지 보기), 마우스 서명 |
+| `js/pdfpages.js` | PDF → 쪽별 JPEG(dataURL) 변환 |
+| `js/register.js` | 서명등록부 A4 인쇄 화면 |
+| `js/hwpx.js` | 서명등록부 한글(hwpx) 생성 — OWPML 직접 작성 + JSZip |
 | `database.rules.json` | 보안 규칙 (Firebase 콘솔에 붙여넣기) |
 
 ## 3. 데이터 구조
@@ -41,7 +46,17 @@ submissions/{sid}/{cid}/{staffId} {uid, staffId, staffName, courseId, courseNo, 
                                    fileSize, checks{nameOk,titleScore,hoursOk,late}, submittedAt,
                                    editedBy, editedAt}
 status/{sid}/{cid}/{staffId}    {uid, state, at, memo, by}
+
+# 교내연수 서명등록부
+schools/{sid}/meetings/{mid}    {title, year, date(YYYY-MM-DD), time, place, instructor, manager, deadline,
+                                 note, pageCount, docName, open, archived, targetType, targetCategories,
+                                 targetStaff, createdAt}
+meetingPages/{sid}/{mid}/{n}    'data:image/jpeg;base64,...' (쪽 그림, 1쪽 = n 0부터, 2.5MB 미만)
+signs/{sid}/{mid}/{staffId}     {uid, staffName, sig('data:image/png;base64,...'), signedAt, viewedAll:true, pages}
+signState/{sid}/{mid}/{staffId} {uid, at}   ← 교직원이 자기 서명 여부만 확인하는 공개 표시
 ```
+- 서명 이미지는 개인정보: signs는 담당자와 본인(uid)만 읽기 가능.
+- 교직원은 자기 uid 서명만 다시 쓸 수 있음(삭제는 담당자만). 서명 받기를 닫으면(open=false) 서명 불가.
 - submissions 키를 추가하면 **반드시 `database.rules.json`의 필드 목록에도 추가**(모르는 키는 거부됨).
 - 관리자 판정 = `admins/{uid}` 값이 `schoolSecrets/{sid}/adminCode`와 같음. 코드를 바꾸면 기존 관리자는 자동 해제.
 
@@ -51,6 +66,10 @@ status/{sid}/{cid}/{staffId}    {uid, state, at, memo, by}
 - approved 이후 교직원은 수정·취소 불가. returned면 다른 기기에서도 다시 제출 가능.
 - check가 되는 조건: 이수자 성명 ≠ 선택한 이름, 연수명 유사도 < 0.35, 최소 이수시간 미달, 시간 미확인.
 - 마감 지나도 제출은 받되 `checks.late = true`로 표시.
+
+교내연수 서명 흐름: `담당자 PDF 올림 → 쪽 그림 저장 → 교직원 자료 열람(마지막 쪽 도달) → 서명 패드 열림 → 서명 저장 → 담당자 등록부 인쇄/hwpx`
+- 서명은 여백을 잘라 최대 360×140으로 줄인 PNG. '이 서명 기억하기'는 이 PC localStorage에만 저장.
+- PDF 최대 40쪽, 쪽 그림 가로 1400px JPEG 0.72.
 
 인식 흐름(extract):
 `PDF → 글자 직접 읽기 → (연수명·시간·성명 모두 찾음) 끝`

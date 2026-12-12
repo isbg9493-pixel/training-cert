@@ -5,6 +5,7 @@ import {
   $, esc, getParam, store, toast, todayStr, schoolYear, dday, ddayLabel, ddayClass, fmtDate, fmtTime,
   normName, courseScore, TITLE_OK, isTarget, sortStaff, stateBadge, STATE_LABEL, copyText, confirmBox, promptBox
 } from './util.js';
+import { meetingAdmin } from './meeting-admin.js';
 
 const app = $('#app');
 const S = {
@@ -13,6 +14,12 @@ const S = {
   tab: 'board', courseId: null, year: schoolYear(), boardView: 'course', filter: 'all', started: false
 };
 const offs = [];
+const MA = meetingAdmin({
+  S: S, sid: function () { return S.sid; }, uid: function () { return S.user.uid; },
+  schedule: function () { schedule(); }, staffList: function () { return staffList(); },
+  categories: function () { return categories(); }, link: function (p) { return link(p); },
+  errToast: function (e) { errToast(e); }
+});
 
 function fail(title, msg) {
   $('#topRight').innerHTML = '';
@@ -76,6 +83,7 @@ function start() {
   sub('schools/' + S.sid + '/courses', 'courses', {});
   sub('submissions/' + S.sid, 'subs', {});
   sub('status/' + S.sid, 'status', {});
+  MA.subscribe(offs, lost);
   app.addEventListener('click', onClick);
   app.addEventListener('change', onChange);
   app.addEventListener('focusout', function () { if (pending) setTimeout(schedule, 300); });
@@ -130,7 +138,7 @@ function counts(c) {
 function render() {
   if (!S.started) return;
   $('#schoolName').textContent = (S.info.name || '') + ' · 이수증 모음함';
-  const tabs = [['board', '현황판'], ['courses', '연수 관리'], ['staff', '교직원 명단'], ['settings', '설정']];
+  const tabs = [['board', '이수 현황판'], ['courses', '연수 관리'], ['meetings', '교내연수 서명'], ['staff', '교직원 명단'], ['settings', '설정']];
   $('#topRight').innerHTML = '<div class="tabs">' + tabs.map(function (t) {
     return '<button class="tab' + (S.tab === t[0] ? ' on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>';
   }).join('') + '</div><button class="btn sm" id="copyLink">교직원 제출 링크 복사</button>';
@@ -141,6 +149,7 @@ function render() {
   app.className = 'wrap';
   if (S.tab === 'board') app.innerHTML = renderBoard();
   else if (S.tab === 'courses') app.innerHTML = renderCourses();
+  else if (S.tab === 'meetings') app.innerHTML = MA.render();
   else if (S.tab === 'staff') app.innerHTML = renderStaff();
   else app.innerHTML = renderSettings();
 }
@@ -358,6 +367,7 @@ function errToast(e) { console.error(e); toast(isDenied(e) ? '권한이 없어�
 
 function onClick(e) {
   const go = e.target.closest('[data-tab-go]'); if (go) { S.tab = go.dataset.tabGo; render(); return; }
+  if (MA.onClick(e)) return;
   const b = e.target.closest('[data-act]'); if (!b || b.tagName === 'SELECT' || b.type === 'checkbox') return;
   const act = b.dataset.act, cid = S.courseId, staffId = b.dataset.s;
   const map = {
@@ -570,7 +580,8 @@ async function deleteStaff(id) {
   const s = S.staff[id]; let n = 0; const u = {};
   Object.keys(S.status).forEach(function (cid) { if (S.status[cid][id]) { n++; u['status/' + S.sid + '/' + cid + '/' + id] = null; } });
   Object.keys(S.subs).forEach(function (cid) { if (S.subs[cid][id]) u['submissions/' + S.sid + '/' + cid + '/' + id] = null; });
-  if (!(await confirmBox(s.name + ' 님을 명단에서 삭제할까요?' + (n ? '\n제출 기록 ' + n + '건도 함께 지워져요.' : ''), '삭제', true))) return;
+  const ns = MA.staffCleanup(id, u);
+  if (!(await confirmBox(s.name + ' 님을 명단에서 삭제할까요?' + (n || ns ? '\n이수 기록 ' + n + '건, 교내연수 서명 ' + ns + '건도 함께 지워져요.' : ''), '삭제', true))) return;
   u['schools/' + S.sid + '/staff/' + id] = null;
   allCourses().forEach(function (c) { if (c.targetStaff && c.targetStaff[id]) u['schools/' + S.sid + '/courses/' + c.id + '/targetStaff/' + id] = null; });
   update(ref(db), u).then(function () { toast('삭제했어요.', 'ok'); }, errToast);

@@ -32,6 +32,13 @@
           "$cid": {
             ".validate": "newData.hasChildren(['title']) && newData.child('title').isString() && newData.child('title').val().length > 0 && newData.child('title').val().length <= 200"
           }
+        },
+        "meetings": {
+          ".read": "auth != null",
+          ".write": "(auth != null && root.child('schoolSecrets/'+$sid+'/adminCode').exists() && root.child('schools/'+$sid+'/admins/'+auth.uid).val() === root.child('schoolSecrets/'+$sid+'/adminCode').val())",
+          "$mid": {
+            ".validate": "newData.hasChildren(['title']) && newData.child('title').isString() && newData.child('title').val().length > 0 && newData.child('title').val().length <= 200"
+          }
         }
       }
     },
@@ -136,6 +143,76 @@
             },
             "by": {
               ".validate": "newData.isString() && newData.val().length <= 128"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
+      }
+    },
+    "meetingPages": {
+      "$sid": {
+        ".read": "auth != null",
+        ".write": "(auth != null && root.child('schoolSecrets/'+$sid+'/adminCode').exists() && root.child('schools/'+$sid+'/admins/'+auth.uid).val() === root.child('schoolSecrets/'+$sid+'/adminCode').val())",
+        "$mid": {
+          "$n": {
+            ".validate": "newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length < 2500000"
+          }
+        }
+      }
+    },
+    "signs": {
+      "$sid": {
+        ".read": "(auth != null && root.child('schoolSecrets/'+$sid+'/adminCode').exists() && root.child('schools/'+$sid+'/admins/'+auth.uid).val() === root.child('schoolSecrets/'+$sid+'/adminCode').val())",
+        ".write": "(auth != null && root.child('schoolSecrets/'+$sid+'/adminCode').exists() && root.child('schools/'+$sid+'/admins/'+auth.uid).val() === root.child('schoolSecrets/'+$sid+'/adminCode').val())",
+        "$mid": {
+          "$staffId": {
+            ".read": "auth != null && data.child('uid').val() === auth.uid",
+            ".write": "auth != null && root.child('schools/'+$sid+'/staff/'+$staffId).exists() && root.child('schools/'+$sid+'/meetings/'+$mid).exists() && root.child('schools/'+$sid+'/meetings/'+$mid+'/open').val() !== false && newData.exists() && newData.child('uid').val() === auth.uid && (!data.exists() || data.child('uid').val() === auth.uid)",
+            ".validate": "newData.hasChildren(['uid','sig','signedAt','viewedAll']) && newData.child('viewedAll').val() === true",
+            "uid": {
+              ".validate": "newData.isString() && newData.val().length <= 128"
+            },
+            "staffName": {
+              ".validate": "newData.isString() && newData.val().length <= 30"
+            },
+            "sig": {
+              ".validate": "newData.isString() && newData.val().beginsWith('data:image/png;base64,') && newData.val().length < 200000"
+            },
+            "signedAt": {
+              ".validate": "newData.isNumber()"
+            },
+            "viewedAll": {
+              ".validate": "newData.isBoolean()"
+            },
+            "pages": {
+              ".validate": "newData.isNumber()"
+            },
+            "by": {
+              ".validate": "newData.isString() && newData.val().length <= 128"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
+      }
+    },
+    "signState": {
+      "$sid": {
+        ".read": "(auth != null && root.child('schoolSecrets/'+$sid+'/adminCode').exists() && root.child('schools/'+$sid+'/admins/'+auth.uid).val() === root.child('schoolSecrets/'+$sid+'/adminCode').val())",
+        ".write": "(auth != null && root.child('schoolSecrets/'+$sid+'/adminCode').exists() && root.child('schools/'+$sid+'/admins/'+auth.uid).val() === root.child('schoolSecrets/'+$sid+'/adminCode').val())",
+        "$mid": {
+          "$staffId": {
+            ".read": "auth != null",
+            ".write": "auth != null && root.child('schools/'+$sid+'/staff/'+$staffId).exists() && root.child('schools/'+$sid+'/meetings/'+$mid).exists() && root.child('schools/'+$sid+'/meetings/'+$mid+'/open').val() !== false && newData.exists() && newData.child('uid').val() === auth.uid && (!data.exists() || data.child('uid').val() === auth.uid)",
+            ".validate": "newData.hasChildren(['uid','at'])",
+            "uid": {
+              ".validate": "newData.isString() && newData.val().length <= 128"
+            },
+            "at": {
+              ".validate": "newData.isNumber()"
             },
             "$other": {
               ".validate": false
