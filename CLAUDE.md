@@ -79,3 +79,4 @@ status/{sid}/{cid}/{staffId}    {uid, state, at, memo, by}
 - Gemini 프롬프트는 문자열 이어붙이기(템플릿 리터럴 X).
 - 라이브러리 버전: firebase 12.19.0 (`js/fb.js`), pdfjs-dist 4.10.38 (`js/config.js`).
 - 개인정보: 이수증 원본 미보관, AI 사용은 설정에서 끌 수 있어야 함.
+- App Check: reCAPTCHA Enterprise(Google Cloud Fraud Defense) 점수 기반 웹 키. `config.js`의 `APP_CHECK_KEY`, 초기화는 `fb.js`에서 initializeApp 직후.
