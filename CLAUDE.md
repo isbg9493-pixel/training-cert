@@ -60,6 +60,7 @@ signState/{sid}/{mid}/{staffId} {uid, at}   ← 교직원이 자기 서명 여�
   교직원은 드롭다운(「직책 이름」)에서 고르고, 없으면 새 항목만 추가 가능(기존 항목 수정 불가). 담당자가 「확인」하면 selfAdded 해제.
 - 서명 이미지는 개인정보: signs는 담당자와 본인(uid)만 읽기 가능.
 - 교직원은 자기 uid 서명만 다시 쓸 수 있음(삭제는 담당자만). 서명 받기를 닫으면(open=false) 서명 불가.
+- submissions.fileSize는 **KB 단위**(규칙의 숫자 상한이 100000이라 바이트로 넣으면 거부됨).
 - submissions 키를 추가하면 **반드시 `database.rules.json`의 필드 목록에도 추가**(모르는 키는 거부됨).
 - 관리자 판정 = `admins/{uid}` 값이 `schoolSecrets/{sid}/adminCode`와 같음. 코드를 바꾸면 기존 관리자는 자동 해제.
 

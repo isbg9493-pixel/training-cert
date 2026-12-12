@@ -403,7 +403,7 @@ async function submit(r) {
     courseNo: String(d.courseNo || '').slice(0, 100), courseName: String(d.courseName).slice(0, 300),
     org: String(d.org || '').slice(0, 150), traineeName: String(d.traineeName || '').slice(0, 40),
     completedDate: String(d.completedDate || '').slice(0, 20), method: r.method || 'manual',
-    fileName: String(r.fileName).slice(0, 300), fileSize: r.fileSize || 0, checks: ev.checks,
+    fileName: String(r.fileName).slice(0, 300), fileSize: Math.round((r.fileSize || 0) / 1024), checks: ev.checks, // KB 단위(규칙 상한 100000)
     submittedAt: serverTimestamp()
   };
   if (d.hours !== null && d.hours !== undefined && d.hours !== '' && isFinite(Number(d.hours))) sub.hours = Number(d.hours);
