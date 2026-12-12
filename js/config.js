@@ -16,7 +16,7 @@ export const FIREBASE_CONFIG = {
 export const APP_CHECK_KEY = '6LeAD0YuAAAAAF7ig1j5zvTIs4WB_Mu7mL_9Nn3r';
 
 // Gemini 모델: 앞에서부터 시도, 없어지거나 한도 초과면 다음 모델로
-export const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+export const GEMINI_MODELS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-flash-lite-latest'];
 
 export const PDFJS_BASE = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/';
 export const XLSX_URL = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs';
