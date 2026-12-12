@@ -107,13 +107,20 @@ export function isTarget(course, staff) {
   return true;
 }
 
+// 정렬: 연번(order) 순서 → 없으면 구분·직책·이름
 export function sortStaff(list, cats) {
   return list.slice().sort(function (a, b) {
+    const oa = typeof a.order === 'number' && a.order < 100000 ? a.order : null;
+    const ob = typeof b.order === 'number' && b.order < 100000 ? b.order : null;
+    if (oa !== null && ob !== null && oa !== ob) return oa - ob;
+    if (oa !== null && ob === null) return -1;
+    if (oa === null && ob !== null) return 1;
     const ca = cats.indexOf(a.category), cb = cats.indexOf(b.category);
     const ia = ca < 0 ? 99 : ca, ib = cb < 0 ? 99 : cb;
     if (ia !== ib) return ia - ib;
     const ra = rank(a.position), rb = rank(b.position);
     if (ra !== rb) return ra - rb;
+    if ((a.order || 0) !== (b.order || 0)) return (a.order || 0) - (b.order || 0);
     return String(a.name).localeCompare(String(b.name), 'ko');
   });
 }
@@ -175,31 +182,43 @@ export function staffLabel(s) { return s ? ((s.position ? s.position + ' ' : '')
 
 // 직책으로 구분 추측 (없으면 '')
 export function guessCategory(position) {
-  const p = String(position || '');
+  const p = String(position || '').replace(/\s/g, '');
   if (!p) return '';
-  if (/교사/.test(p)) return '교사';
-  if (/(실무|조리|돌봄|공무직|지킴이|전담사|교무행정|통학|배움터|사서|영양사|당직|청소|미화)/.test(p)) return '교육공무직';
-  if (/(행정실장|주무관|서기|행정|시설관리)/.test(p)) return '행정직';
-  if (/(교장|교감|담임|부장|수석|전담|보건)/.test(p)) return '교사';
+  if (/(지킴이|지원|봉사|참여자|자원)/.test(p)) return '교육활동참여자';
+  if (/(강사|원어민)/.test(p)) return '계약제교직원';
+  if (/(행정|주무관|조리|실무|사서|복지사|상담사|돌봄|당직|사무|시설|청소|미화|운전)/.test(p)) return '직원';
+  if (/(교사|교장|교감|담임|부장|전담|특수|보건|영양|수석)/.test(p) || /^\d{1,2}(반)?$/.test(p) || /^\d-?\d/.test(p)) return '교원';
   return '';
 }
 
-// 명단 한 줄 → {name, position, category}
-// "교감 김철수" / "교감, 김철수" / "교감, 김철수, 교사" / "김철수, 교사"(예전 형식) / "김철수"
+// 명단 한 줄 → {name, position, category, no}
+// "교감 김철수" / "교감, 김철수" / "교감\t김철수\t교원" / "김철수, 교원" / "김철수"
+// 학교 현황 엑셀 줄 그대로("1\t교장\t김명희\tO\t...\t교원\t...")도 됨: 맨 앞 연번은 순서로, 구분은 뒤쪽 칸에서 찾음
 export function parseStaffLine(line, cats) {
-  const parts = String(line).split(/[,\t]/).map(function (p) { return p.trim(); }).filter(Boolean);
-  if (!parts.length) return null;
+  let parts = String(line).split(/\t|,/).map(function (p) { return p.trim(); });
+  let no = null;
+  if (parts.length >= 3 && /^\d{1,3}$/.test(parts[0])) { no = Number(parts[0]); parts = parts.slice(1); }
+  const filled = parts.filter(Boolean);
+  if (!filled.length) return null;
   let name = '', position = '', category = '';
   const splitSpace = function (t) {
     const tok = t.split(/\s+/).filter(Boolean);
     return tok.length === 1 ? { name: tok[0], position: '' } : { name: tok[tok.length - 1], position: tok.slice(0, -1).join(' ') };
   };
-  if (parts.length === 1) { const r = splitSpace(parts[0]); name = r.name; position = r.position; }
-  else if (parts.length === 2 && cats.indexOf(parts[1]) >= 0) { const r = splitSpace(parts[0]); name = r.name; position = r.position; category = parts[1]; }
-  else { position = parts[0]; name = parts[1]; category = parts[2] || ''; }
-  if (!name) return null;
-  return { name: name.slice(0, 30), position: position.slice(0, 30), category: (category || guessCategory(position)).slice(0, 20) };
+  if (filled.length === 1) { const r = splitSpace(filled[0]); name = r.name; position = r.position; }
+  else if (filled.length === 2 && cats.indexOf(filled[1]) >= 0) { const r = splitSpace(filled[0]); name = r.name; position = r.position; category = filled[1]; }
+  else {
+    position = parts[0] || ''; name = parts[1] || '';
+    const found = parts.slice(2).filter(function (p) { return cats.indexOf(p) >= 0; });
+    category = found[0] || '';
+    if (!name) { const r = splitSpace(position); name = r.name; position = r.position; }
+  }
+  if (!name || /^\d+$/.test(name)) return null;
+  return { name: name.slice(0, 30), position: position.slice(0, 30), category: (category || guessCategory(position)).slice(0, 20), no: no };
 }
+
+// 학년도 명단에 들어 있는지 (years가 없는 예전 데이터는 모든 학년도에 포함)
+export function inYear(s, year) { return !s.years || !!s.years[year]; }
 
 function rank(p) {
   p = String(p || '');

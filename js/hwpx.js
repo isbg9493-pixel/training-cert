@@ -1,6 +1,7 @@
 // js/hwpx.js — 서명등록부 한글(hwpx) 만들기 (OWPML 직접 생성 + JSZip)
 // 단위: HWPUNIT = 1/7200인치, 1mm = 283.465
 import { JSZIP_URL } from './config.js';
+import { ROWS, PER_PAGE, rowShade } from './register.js';
 
 const MM = 283.465;
 const mm = function (v) { return Math.round(v * MM); };
@@ -50,7 +51,7 @@ function paraPr(id, align) {
     '<hh:breakSetting breakLatinWord="KEEP_WORD" breakNonLatinWord="KEEP_WORD" widowOrphan="0" keepWithNext="0" keepLines="0" pageBreakBefore="0" lineWrap="BREAK"/>' +
     '<hh:autoSpacing eAsianEng="0" eAsianNum="0"/>' +
     '<hh:margin>' + v('intent') + v('left') + v('right') + v('prev') + v('next') + '</hh:margin>' +
-    '<hh:lineSpacing type="PERCENT" value="130" unit="HWPUNIT"/>' +
+    '<hh:lineSpacing type="PERCENT" value="115" unit="HWPUNIT"/>' +
     '<hh:border borderFillIDRef="1" offsetLeft="0" offsetRight="0" offsetTop="0" offsetBottom="0" connect="0" ignoreMargin="0"/>' +
     '</hh:paraPr>';
 }
@@ -58,8 +59,8 @@ function headerXml() {
   return XML + '<hh:head xmlns:hh="' + NS_HH + '" xmlns:hc="' + NS_HC + '" version="1.4" secCnt="1">' +
     '<hh:beginNum page="1" footnote="1" endnote="1" pic="1" tbl="1" equation="1"/>' +
     '<hh:refList>' + fontfaces() +
-    '<hh:borderFills itemCnt="3">' + border(1, 'NONE') + border(2, 'SOLID') + border(3, 'SOLID', '#EDEDED') + '</hh:borderFills>' +
-    '<hh:charProperties itemCnt="4">' + charPr(0, 1000, false) + charPr(1, 2000, true) + charPr(2, 1000, true) + charPr(3, 900, false) + '</hh:charProperties>' +
+    '<hh:borderFills itemCnt="5">' + border(1, 'NONE') + border(2, 'SOLID') + border(3, 'SOLID', '#FFFFFF') + border(4, 'SOLID', '#E2EFDA') + border(5, 'SOLID', '#FFF2CC') + '</hh:borderFills>' +
+    '<hh:charProperties itemCnt="5">' + charPr(0, 1000, false) + charPr(1, 1900, true) + charPr(2, 1000, true) + charPr(3, 900, false) + charPr(4, 1050, true) + '</hh:charProperties>' +
     '<hh:tabProperties itemCnt="1"><hh:tabPr id="0" autoTabLeft="0" autoTabRight="0"/></hh:tabProperties>' +
     '<hh:paraProperties itemCnt="3">' + paraPr(0, 'LEFT') + paraPr(1, 'CENTER') + paraPr(2, 'RIGHT') + '</hh:paraProperties>' +
     '<hh:styles itemCnt="1"><hh:style id="0" type="PARA" name="바탕글" engName="Normal" paraPrIDRef="0" charPrIDRef="0" nextStyleIDRef="0" langID="1042" lockForm="0"/></hh:styles>' +
@@ -87,7 +88,7 @@ function secPr() {
     '<hp:visibility hideFirstHeader="0" hideFirstFooter="0" hideFirstMasterPage="0" border="SHOW_ALL" fill="SHOW_ALL" hideFirstPageNum="0" hideFirstEmptyLine="0" showLineNumber="0"/>' +
     '<hp:lineNumberShape restartType="0" countBy="0" distance="0" startNumber="0"/>' +
     '<hp:pagePr landscape="WIDELY" width="59528" height="84186" gutterType="LEFT_ONLY">' +
-    '<hp:margin header="2834" footer="2834" gutter="0" left="' + mm(18) + '" right="' + mm(18) + '" top="' + mm(15) + '" bottom="' + mm(15) + '"/></hp:pagePr>' +
+    '<hp:margin header="0" footer="0" gutter="0" left="' + mm(18) + '" right="' + mm(18) + '" top="' + mm(11) + '" bottom="' + mm(8) + '"/></hp:pagePr>' +
     '<hp:footNotePr><hp:autoNumFormat type="DIGIT" userChar="" prefixChar="" suffixChar=")" supscript="0"/><hp:noteLine length="-1" type="SOLID" width="0.12 mm" color="#000000"/><hp:noteSpacing betweenNotes="283" belowLine="567" aboveLine="850"/><hp:numbering type="CONTINUOUS" newNum="1"/><hp:placement place="EACH_COLUMN" beneathText="0"/></hp:footNotePr>' +
     '<hp:endNotePr><hp:autoNumFormat type="DIGIT" userChar="" prefixChar="" suffixChar=")" supscript="0"/><hp:noteLine length="14692344" type="SOLID" width="0.12 mm" color="#000000"/><hp:noteSpacing betweenNotes="0" belowLine="567" aboveLine="850"/><hp:numbering type="CONTINUOUS" newNum="1"/><hp:placement place="END_OF_DOCUMENT" beneathText="0"/></hp:endNotePr>' +
     '<hp:pageBorderFill type="BOTH" borderFillIDRef="1" textBorder="PAPER" headerInside="0" footerInside="0" fillArea="PAPER"><hp:offset left="1417" right="1417" top="1417" bottom="1417"/></hp:pageBorderFill>' +
@@ -99,7 +100,7 @@ function secPr() {
 // cell: {text|inner, width, height, head, align, char}
 function cellXml(c, col, row) {
   const content = c.inner ? c.inner : (c.text !== undefined && c.text !== '' ? '<hp:t>' + x(c.text) + '</hp:t>' : '');
-  return '<hp:tc name="" header="' + (c.headerRow ? 1 : 0) + '" hasMargin="0" protect="0" editable="0" dirty="0" borderFillIDRef="' + (c.head ? 3 : 2) + '">' +
+  return '<hp:tc name="" header="' + (c.headerRow ? 1 : 0) + '" hasMargin="0" protect="0" editable="0" dirty="0" borderFillIDRef="' + (c.head ? 3 : c.fill === 'g' ? 4 : c.fill === 'y' ? 5 : 2) + '">' +
     '<hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">' +
     '<hp:p id="' + nid() + '" paraPrIDRef="' + (c.align === 'left' ? 0 : 1) + '" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">' +
     '<hp:run charPrIDRef="' + (c.char !== undefined ? c.char : (c.head ? 2 : 0)) + '">' + content + '</hp:run></hp:p></hp:subList>' +
@@ -139,60 +140,53 @@ function b64Size(dataUrl) {
   return { w: u(16) || 300, h: u(20) || 120 };
 }
 
-// info: {school, title, when, place, instructor, manager, summary}
-// people: [{no, name, category, sig(dataURL|null), signedAt}]
+// info: {school, titleLine, dateLine}
+// people: [{no, name, position, category, sig}]
 export function buildHwpxParts(info, people) {
   uid = 1000;
   const bins = [];
-  const W = { no: mm(9), name: mm(30), sig: mm(48) }; // 한 묶음 87mm × 2 = 174mm
-  const ROW_H = mm(14), HEAD_H = mm(8);
-  const SIG_MAX_W = mm(42), SIG_MAX_H = mm(11);
-
-  const infoRows = [
-    ['연 수 명', info.title], ['일    시', info.when], ['장    소', info.place || ''],
-    ['강    사', info.instructor || ''], ['서명 현황', info.summary]
-  ].map(function (r) {
-    return [{ text: r[0], width: mm(30), height: mm(9), head: true }, { text: r[1], width: mm(144), height: mm(9), align: 'left' }];
-  });
+  const W = { no: mm(10), name: mm(19), pos: mm(26), sig: mm(32) }; // 한 단 87mm × 2 = 174mm
+  const ROW_H = mm(8.4), HEAD_H = mm(6.4);
+  const SIG_MAX_W = mm(29), SIG_MAX_H = mm(7.2);
 
   function sigCell(p) {
-    if (!p || !p.sig) return { text: p ? '' : '', width: W.sig, height: ROW_H };
+    if (!p || !p.sig) return { text: '', width: W.sig, height: ROW_H };
     const n = bins.length + 1, id = 'image' + n;
     bins.push({ id: id, href: 'BinData/' + id + '.png', data: p.sig.split(',')[1] });
     const s = b64Size(p.sig);
     const r = Math.min(SIG_MAX_W / s.w, SIG_MAX_H / s.h);
     return { inner: picXml(id, Math.round(s.w * r), Math.round(s.h * r), s.w, s.h), width: W.sig, height: ROW_H };
   }
-  const head = function () {
-    return { text: '', width: 0, height: HEAD_H, head: true, headerRow: true };
-  };
-  const headRow = ['번호', '성명', '서명', '번호', '성명', '서명'].map(function (t, i) {
-    const h = head(); h.text = t; h.width = [W.no, W.name, W.sig][i % 3]; return h;
-  });
-  const half = Math.ceil(people.length / 2);
-  const rows = [headRow];
-  for (let i = 0; i < Math.max(half, 1); i++) {
-    const a = people[i], b = people[i + half];
-    rows.push([
-      { text: a ? a.no : '', width: W.no, height: ROW_H }, { text: a ? (a.position ? a.position + ' ' : '') + a.name : '', width: W.name, height: ROW_H }, sigCell(a),
-      { text: b ? b.no : '', width: W.no, height: ROW_H }, { text: b ? (b.position ? b.position + ' ' : '') + b.name : '', width: W.name, height: ROW_H }, sigCell(b)
-    ]);
+  function personCells(p) {
+    const f = rowShade(p);
+    return [
+      { text: p ? p.no : '', width: W.no, height: ROW_H, fill: f },
+      { text: p ? p.name : '', width: W.name, height: ROW_H, fill: f },
+      { text: p ? (p.position || '') : '', width: W.pos, height: ROW_H, fill: f, char: 3 },
+      sigCell(p)
+    ];
   }
+  const head = ['순', '성명', '직위', '서명', '순', '성명', '직위', '서명'].map(function (t, i) {
+    return { text: t, width: [W.no, W.name, W.pos, W.sig][i % 4], height: HEAD_H, head: true, headerRow: true };
+  });
 
-  const body =
-    '<hp:p id="' + nid() + '" paraPrIDRef="1" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">' + secPr() +
-    '<hp:run charPrIDRef="1"><hp:t>교내 연수 서명 등록부</hp:t></hp:run></hp:p>' +
-    para('') +
-    para('', { inner: tableXml(infoRows, false) }) +
-    para('') +
-    para('', { inner: tableXml(rows, true) }) +
-    para('') +
-    para(info.school + (info.manager ? '  ·  연수 담당 ' + info.manager : ''), { para: 2, char: 3 });
+  let body = '';
+  const pages = Math.max(1, Math.ceil(people.length / PER_PAGE));
+  for (let pg = 0; pg < pages; pg++) {
+    const chunk = people.slice(pg * PER_PAGE, (pg + 1) * PER_PAGE);
+    const rows = [head];
+    for (let r = 0; r < ROWS; r++) rows.push(personCells(chunk[r]).concat(personCells(chunk[r + ROWS])));
+    body += '<hp:p id="' + nid() + '" paraPrIDRef="1" styleIDRef="0" pageBreak="' + (pg ? 1 : 0) + '" columnBreak="0" merged="0">' + (pg ? '' : secPr()) +
+      '<hp:run charPrIDRef="1"><hp:t>' + x(info.titleLine) + '</hp:t></hp:run></hp:p>' +
+      para(info.dateLine, { para: 2, char: 4 }) +
+      para(info.school + (pages > 1 ? ' (' + (pg + 1) + '/' + pages + ')' : ''), { para: 2, char: 4 }) +
+      para('', { inner: tableXml(rows, true) });
+  }
 
   const section = XML + '<hs:sec xmlns:hs="' + NS_HS + '" xmlns:hp="' + NS_HP + '" xmlns:hc="' + NS_HC + '" xmlns:hh="' + NS_HH + '">' + body + '</hs:sec>';
 
   const hpf = XML + '<opf:package xmlns:opf="http://www.idpf.org/2007/opf/" xmlns:dc="http://purl.org/dc/elements/1.1/" version="" unique-identifier="" id="">' +
-    '<opf:metadata><opf:title>' + x(info.title + ' 서명 등록부') + '</opf:title><opf:language>ko</opf:language></opf:metadata>' +
+    '<opf:metadata><opf:title>' + x(info.titleLine) + '</opf:title><opf:language>ko</opf:language></opf:metadata>' +
     '<opf:manifest><opf:item id="header" href="Contents/header.xml" media-type="application/xml"/>' +
     '<opf:item id="section0" href="Contents/section0.xml" media-type="application/xml"/>' +
     '<opf:item id="settings" href="settings.xml" media-type="application/xml"/>' +
@@ -208,7 +202,7 @@ export function buildHwpxParts(info, people) {
     'Contents/header.xml': headerXml(),
     'Contents/section0.xml': section,
     'settings.xml': XML + '<ha:HWPApplicationSetting xmlns:ha="http://www.hancom.co.kr/hwpml/2011/app" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0"><ha:CaretPosition listIDRef="0" paraIDRef="0" pos="0"/></ha:HWPApplicationSetting>',
-    'Preview/PrvText.txt': info.title + ' 서명 등록부',
+    'Preview/PrvText.txt': info.titleLine,
     bins: bins
   };
 }

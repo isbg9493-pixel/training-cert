@@ -26,16 +26,17 @@
 | `js/meeting-admin.js` | 담당자 '교내연수' 탭: 연수 만들기(PDF→쪽 이미지), 서명 현황, 등록부 출력 |
 | `js/meeting-teacher.js` | 교직원 '교내연수 서명' 탭: 자료 열람(끝까지 보기), 마우스 서명 |
 | `js/pdfpages.js` | PDF → 쪽별 JPEG(dataURL) 변환 |
-| `js/register.js` | 서명등록부 A4 인쇄 화면 |
-| `js/hwpx.js` | 서명등록부 한글(hwpx) 생성 — OWPML 직접 작성 + JSZip |
+| `js/register.js` | 서명등록부 A4 인쇄 화면 — **학교 양식**: 「2026. ○○ 연수 등록부」/ 날짜·요일 / 학교명 / 순·성명·직위·서명 2단, 왼쪽 27줄 먼저. 줄 색: 교원 흰색, 행정실·시설·조리 연두(#E2EFDA), 그 밖 직원·강사 노랑(#FFF2CC) |
+| `js/hwpx.js` | 서명등록부 한글(hwpx) 생성 — register.js와 같은 양식, OWPML 직접 작성 + JSZip |
 | `database.rules.json` | 보안 규칙 (Firebase 콘솔에 붙여넣기) |
 
 ## 3. 데이터 구조
 ```
 schools/{sid}/info        {name, owner(uid), createdAt}
 schools/{sid}/admins/{uid} = 관리자 코드 문자열   ← 규칙이 비밀 코드와 비교
-schools/{sid}/settings    {aiEnabled(bool)}
-schools/{sid}/staff/{staffId}   {name, position(직책), category(교사/교육공무직/행정직/기타), order,
+schools/{sid}/settings    {aiEnabled(bool), activeYear(교직원 화면에 쓰는 학년도)}
+schools/{sid}/staff/{staffId}   {name, position(직위·직책), category(교원/직원/계약제교직원/교육활동참여자),
+                                 order(연번, 1~999), years{2026:true, 2027:true}(학년도 명단),
                                  selfAdded, addedBy(uid)}   ← 교직원이 스스로 추가하면 selfAdded:true
 schools/{sid}/courses/{cid}     {title, year, required, manager, deadline(YYYY-MM-DD),
                                  minHours, keywords, note, open, archived,
@@ -56,7 +57,10 @@ meetingPages/{sid}/{mid}/{n}    'data:image/jpeg;base64,...' (쪽 그림, 1쪽 =
 signs/{sid}/{mid}/{staffId}     {uid, staffName, sig('data:image/png;base64,...'), signedAt, viewedAll:true, pages}
 signState/{sid}/{mid}/{staffId} {uid, at}   ← 교직원이 자기 서명 여부만 확인하는 공개 표시
 ```
-- 명단: 담당자는 「직책 이름」 줄 단위로 붙여넣기(`parseStaffLine`), 구분은 직책으로 추측(`guessCategory`).
+- **명단은 학년도별**(`years`). 사람 기록은 하나로 유지하고 학년도 소속만 켜고 끔 → 지난 기록 보존.
+  새 학년도: 명단 탭에서 「○○학년도 명단 가져오기」→ 떠난 사람 「빼기」→ 새로 온 사람 추가 → 설정에서 교직원 화면 학년도 변경.
+  연수·교내연수의 대상은 그 연수 year의 명단에서 고름. years 없는 예전 데이터는 담당자 화면 열 때 activeYear로 자동 이전.
+- 명단 붙여넣기: 「직책 이름」 줄, 또는 학교 「교직원 연수 이수 현황」 엑셀 줄 그대로(연번→order, 뒤쪽 칸의 구분 4종 자동 인식). 구분 없으면 직책으로 추측(`guessCategory`).
   교직원은 드롭다운(「직책 이름」)에서 고르고, 없으면 새 항목만 추가 가능(기존 항목 수정 불가). 담당자가 「확인」하면 selfAdded 해제.
 - 서명 이미지는 개인정보: signs는 담당자와 본인(uid)만 읽기 가능.
 - 교직원은 자기 uid 서명만 다시 쓸 수 있음(삭제는 담당자만). 서명 받기를 닫으면(open=false) 서명 불가.
@@ -70,6 +74,7 @@ signState/{sid}/{mid}/{staffId} {uid, at}   ← 교직원이 자기 서명 여�
 - approved 이후 교직원은 수정·취소 불가. returned면 다른 기기에서도 다시 제출 가능.
 - check가 되는 조건: 이수자 성명 ≠ 선택한 이름, 연수명 유사도 < 0.35, 최소 이수시간 미달, 시간 미확인.
 - 마감 지나도 제출은 받되 `checks.late = true`로 표시.
+- 이수 현황 엑셀(학교 양식): 제목 「2026. ○○학교 교직원 연수 이수 현황」, 연번·직위·성명·구분 + 연수주제마다 이수여부(O,X)·연수명·이수번호·비고, 아래에 구분별 인원·총인원.
 
 교내연수 서명 흐름: `담당자 PDF 올림 → 쪽 그림 저장 → 교직원 자료 열람(마지막 쪽 도달) → 서명 패드 열림 → 서명 저장 → 담당자 등록부 인쇄/hwpx`
 - 서명은 여백을 잘라 최대 360×140으로 줄인 PNG. '이 서명 기억하기'는 이 PC localStorage에만 저장.

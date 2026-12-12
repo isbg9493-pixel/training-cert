@@ -1,6 +1,6 @@
 // js/meeting-teacher.js — 교직원 '교내연수 서명' 탭: 자료 열람(마지막 쪽까지) → 마우스 서명
 import { db, ref, get, update, onValue, isDenied, serverTimestamp } from './fb.js';
-import { esc, toast, store, todayStr, dday, ddayLabel, ddayClass, fmtDate, fmtTime, isTarget, confirmBox } from './util.js';
+import { esc, toast, store, todayStr, dday, ddayLabel, ddayClass, fmtDate, fmtTime, isTarget, confirmBox, inYear } from './util.js';
 
 const SIG_W = 360, SIG_H = 140;
 
@@ -14,7 +14,7 @@ export function mountMeetings(opts) {
   function mine() {
     const me = opts.getMe(); if (!me) return [];
     return Object.keys(T.meetings).map(function (id) { return Object.assign({ id: id }, T.meetings[id]); })
-      .filter(function (m) { return !m.archived && m.ready !== false && isTarget(m, me); })
+      .filter(function (m) { return !m.archived && m.ready !== false && isTarget(m, me) && (!m.year || inYear(me, m.year)); })
       .sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
   }
   function syncState() {

@@ -227,24 +227,25 @@ dialog.dlg::backdrop { background: rgba(20, 28, 24, .45); }
 .read-progress > i { display: block; height: 100%; background: var(--pine); transition: width .2s; }
 .upload-progress { font-size: 13px; color: var(--ink-2); }
 
-/* 인쇄용 등록부 (화면에는 안 보임) */
+/* 인쇄용 등록부 (화면에는 안 보임) — 학교 양식 */
 #printRoot { display: none; }
 @media print {
-  @page { size: A4 portrait; margin: 14mm 16mm; }
+  @page { size: A4 portrait; margin: 11mm 13mm 9mm; }
   body { min-width: 0; background: #fff; }
   body > *:not(#printRoot) { display: none !important; }
-  #printRoot { display: block; font-family: 'Pretendard', 'Malgun Gothic', sans-serif; color: #000; }
+  #printRoot { display: block; font-family: 'Malgun Gothic', 'Pretendard', sans-serif; color: #000; }
   .rg-page { page-break-after: always; }
   .rg-page:last-child { page-break-after: auto; }
-  .rg-page h1 { text-align: center; font-size: 22pt; letter-spacing: 4px; margin: 0 0 6mm; }
-  .rg-info, .rg-sign { width: 100%; border-collapse: collapse; font-size: 10.5pt; }
-  .rg-info { margin-bottom: 5mm; }
-  .rg-info th, .rg-info td, .rg-sign th, .rg-sign td { border: 0.6pt solid #000; padding: 1.6mm 2mm; }
-  .rg-info th, .rg-sign th { background: #ededed; font-weight: 700; white-space: nowrap; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .rg-info th { width: 24mm; }
-  .rg-sign td { height: 9.4mm; text-align: center; padding: 0 1mm; }
-  .rg-sign .n { width: 9mm; } .rg-sign .m { width: 28mm; line-height: 1.2; } .rg-sign .m small { display: block; font-size: 7.5pt; color: #333; } .rg-sign .s { width: auto; }
-  .rg-sign img { max-height: 9mm; max-width: 44mm; vertical-align: middle; }
-  .rg-cont { font-size: 10pt; margin-bottom: 3mm; }
-  .rg-foot { display: flex; justify-content: space-between; font-size: 9pt; margin-top: 3mm; color: #333; }
+  .rg-page h1 { text-align: center; font-size: 19pt; font-weight: 800; margin: 0 0 3mm; letter-spacing: -0.3px; }
+  .rg-date, .rg-school { text-align: right; font-size: 10.5pt; font-weight: 700; line-height: 1.5; }
+  .rg-school { margin-bottom: 1.5mm; }
+  .rg-sign { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 10pt; border: 1.2pt solid #000; }
+  .rg-sign th, .rg-sign td { border: 0.6pt solid #000; text-align: center; padding: 0 0.8mm; }
+  .rg-sign th { height: 6.2mm; font-weight: 700; background: #fff; }
+  .rg-sign td { height: 8.3mm; line-height: 1.15; }
+  .rg-sign .n { width: 10mm; } .rg-sign .m { width: 19mm; } .rg-sign .p { width: 26mm; font-size: 9pt; } .rg-sign .s { width: auto; }
+  .rg-sign th:nth-child(5), .rg-sign td:nth-child(5) { border-left: 1.2pt solid #000; }
+  .rg-sign .sh-g { background: #E2EFDA; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .rg-sign .sh-y { background: #FFF2CC; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .rg-sign img { max-height: 7.4mm; max-width: 30mm; vertical-align: middle; }
 }

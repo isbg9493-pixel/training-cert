@@ -25,4 +25,5 @@ export const XLSX_URL = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs';
 export const APP_NAME = '이수증 모음함';
 export const MAX_FILE_MB = 15;
 export const ACCEPT_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
-export const STAFF_CATEGORIES = ['교사', '교육공무직', '행정직', '기타'];
+// 학교 안전교육 기준의 구분 (교원·직원·계약제교직원·교육활동참여자)
+export const STAFF_CATEGORIES = ['교원', '직원', '계약제교직원', '교육활동참여자'];

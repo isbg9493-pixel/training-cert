@@ -3,7 +3,7 @@ import { configReady, db, ref, onValue, update, set, push, ensureAuth, isDenied,
 import { extractCertificate, checkFile } from './extract.js';
 import {
   $, esc, getParam, store, toast, todayStr, dday, ddayLabel, ddayClass, fmtDate, fmtTime,
-  normName, courseScore, TITLE_OK, isTarget, sortStaff, stateBadge, confirmBox, staffLabel, guessCategory
+  normName, courseScore, TITLE_OK, isTarget, sortStaff, stateBadge, confirmBox, staffLabel, guessCategory, inYear, schoolYear
 } from './util.js';
 import { STAFF_CATEGORIES } from './config.js';
 import { mountMeetings } from './meeting-teacher.js';
@@ -35,7 +35,7 @@ async function init() {
     $('#schoolName').textContent = S.info.name + ' · 이수증 모음함';
     document.title = S.info.name + ' · 이수증 제출';
   }, function (e) { console.error(e); fail('불러오기 실패', '잠시 후 새로고침해 주세요.'); });
-  onValue(ref(db, 'schools/' + S.sid + '/settings'), function (snap) { S.settings = snap.val() || {}; renderUploadNote(); });
+  onValue(ref(db, 'schools/' + S.sid + '/settings'), function (snap) { S.settings = snap.val() || {}; S.loaded.settings = true; renderUploadNote(); route(); });
   onValue(ref(db, 'schools/' + S.sid + '/staff'), function (snap) { S.staff = snap.val() || {}; S.loaded.staff = true; route(); });
   onValue(ref(db, 'schools/' + S.sid + '/courses'), function (snap) { S.courses = snap.val() || {}; S.loaded.courses = true; route(); });
 
@@ -44,15 +44,19 @@ async function init() {
   window.addEventListener('drop', function (e) { e.preventDefault(); });
 }
 
+function activeYear() { return Number(S.settings.activeYear) || schoolYear(); }
+// 지금 학년도 명단
 function staffList() {
-  return sortStaff(Object.keys(S.staff).map(function (id) { return Object.assign({ id: id }, S.staff[id]); }), STAFF_CATEGORIES);
+  const y = activeYear();
+  return sortStaff(Object.keys(S.staff).map(function (id) { return Object.assign({ id: id }, S.staff[id]); })
+    .filter(function (s) { return inYear(s, y); }), STAFF_CATEGORIES);
 }
-function meObj() { return S.me && S.staff[S.me] ? Object.assign({ id: S.me }, S.staff[S.me]) : null; }
+function meObj() { return S.me && S.staff[S.me] && inYear(S.staff[S.me], activeYear()) ? Object.assign({ id: S.me }, S.staff[S.me]) : null; }
 
 function myCourses() {
   const me = meObj(); if (!me) return [];
   return Object.keys(S.courses).map(function (id) { return Object.assign({ id: id }, S.courses[id]); })
-    .filter(function (c) { return !c.archived && c.open !== false && isTarget(c, me); })
+    .filter(function (c) { return !c.archived && c.open !== false && isTarget(c, me) && inYear(me, c.year || activeYear()); })
     .sort(function (a, b) {
       if (!!b.required !== !!a.required) return b.required ? 1 : -1;
       return String(a.deadline || '9999').localeCompare(String(b.deadline || '9999'));
@@ -61,7 +65,7 @@ function myCourses() {
 
 let routed = '';
 function route() {
-  if (!S.loaded.staff || !S.loaded.courses || !S.info) return;
+  if (!S.loaded.staff || !S.loaded.courses || !S.loaded.settings || !S.info) return;
   const me = meObj();
   if (!me) { routed = 'pick'; renderPick(); return; }
   if (routed !== 'main:' + me.id) { routed = 'main:' + me.id; renderMain(); }
@@ -119,7 +123,8 @@ async function selfAdd() {
   const btn = $('#addGo'); btn.disabled = true;
   try {
     const r = push(ref(db, 'schools/' + S.sid + '/staff'));
-    const row = { name: name, category: category, order: Date.now(), selfAdded: true, addedBy: S.user.uid };
+    const row = { name: name, category: category, order: 900 + Math.floor(Math.random() * 99), selfAdded: true, addedBy: S.user.uid, years: {} };
+    row.years[activeYear()] = true;
     if (position) row.position = position.slice(0, 30);
     await set(r, row);
     toast('추가했어요. 반가워요!', 'ok');

@@ -1,7 +1,7 @@
 // js/meeting-admin.js — 담당자 '교내연수' 탭: 연수 만들기(PDF→쪽 그림), 서명 현황, 등록부 출력
 import { db, ref, set, update, push, onValue, serverTimestamp } from './fb.js';
 import { pdfToPageImages, MAX_PAGES } from './pdfpages.js';
-import { printRegister } from './register.js';
+import { printRegister, registerTitle, registerDate } from './register.js';
 import { downloadHwpx } from './hwpx.js';
 import { esc, toast, todayStr, schoolYear, dday, ddayLabel, ddayClass, fmtDate, fmtTime, isTarget, copyText, confirmBox, staffLabel } from './util.js';
 
@@ -20,7 +20,7 @@ export function meetingAdmin(ctx) {
       .filter(function (m) { return withArchived || !m.archived; })
       .sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
   }
-  function targets(m) { return ctx.staffList().filter(function (s) { return isTarget(m, s); }); }
+  function targets(m) { return ctx.staffList(m.year || schoolYear()).filter(function (s) { return isTarget(m, s); }); }
   function sign(mid, staffId) { return (M.signs[mid] && M.signs[mid][staffId]) || null; }
   function whenText(m) { return (m.date ? m.date.replace(/-/g, '. ') + '.' : '') + (m.time ? ' ' + m.time : ''); }
   function targetLabel(m) {
@@ -114,8 +114,8 @@ export function meetingAdmin(ctx) {
   }
 
   function registerInfo(m) {
-    const t = targets(m), n = t.filter(function (s) { return sign(m.id, s.id); }).length;
-    return { school: ctx.S.info.name || '', title: m.title, when: whenText(m), place: m.place, instructor: m.instructor, manager: m.manager, summary: '대상 ' + t.length + '명 중 ' + n + '명 서명' };
+    const y = m.year || ctx.activeYear();
+    return { school: ctx.S.info.name || '', titleLine: registerTitle(y, m.title), dateLine: registerDate(m.date, y) };
   }
   function registerPeople(m) {
     return targets(m).map(function (s, i) {
@@ -155,7 +155,7 @@ export function meetingAdmin(ctx) {
   // ── 만들기/수정 ──
   function meetingDialog(id) {
     const m = id ? M.meetings[id] : { open: true, targetType: 'all', date: todayStr() };
-    const cats = ctx.categories(), staff = ctx.staffList();
+    const cats = ctx.categories(), staff = ctx.staffList(m.year || ctx.activeYear());
     const tc = m.targetCategories || {}, ts = m.targetStaff || {};
     const d = document.createElement('dialog'); d.className = 'dlg';
     d.innerHTML = '<h2>' + (id ? '교내연수 설정' : '새 교내연수') + '</h2><div class="form">' +
@@ -215,7 +215,7 @@ export function meetingAdmin(ctx) {
         instructor: q('instructor').value.trim() || null, manager: q('manager').value.trim() || null, deadline: q('deadline').value || null,
         note: q('note').value.trim() || null, targetType: targetType,
         targetCategories: targetType === 'category' ? catMap : null, targetStaff: targetType === 'custom' ? stfMap : null,
-        year: q('date').value ? Number(q('date').value.slice(0, 4)) : schoolYear()
+        year: q('date').value ? (Number(q('date').value.slice(5, 7)) < 3 ? Number(q('date').value.slice(0, 4)) - 1 : Number(q('date').value.slice(0, 4))) : ctx.activeYear()
       };
       const btns = d.querySelectorAll('button'); btns.forEach(function (b) { b.disabled = true; });
       M.busy = true;
