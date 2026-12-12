@@ -1,12 +1,14 @@
 // js/config.js — 여기만 바꾸면 됨
 // ▶ Firebase 콘솔 > 프로젝트 설정(톱니) > 일반 > 내 앱(웹 </>) 의 firebaseConfig 값을 그대로 붙여넣기
-const firebaseConfig = {
-  apiKey: "AIzaSyCzZDbnhTai_fC6XCBIRoJ-c53mzF8NrZg",
-  authDomain: "training-cert-7bc65.firebaseapp.com",
-  projectId: "training-cert-7bc65",
-  storageBucket: "training-cert-7bc65.firebasestorage.app",
-  messagingSenderId: "780117822962",
-  appId: "1:780117822962:web:e59b408e9f4731e8636f6b"
+export const FIREBASE_CONFIG = {
+  apiKey: 'AIzaSyCzZDbnhTai_fC6XCBIRoJ-c53mzF8NrZg',
+  authDomain: 'training-cert-7bc65.firebaseapp.com',
+  // Realtime Database 주소: 콘솔 > Realtime Database 화면 맨 위 주소와 같아야 함
+  databaseURL: 'https://training-cert-7bc65-default-rtdb.asia-southeast1.firebasedatabase.app',
+  projectId: 'training-cert-7bc65',
+  storageBucket: 'training-cert-7bc65.firebasestorage.app',
+  messagingSenderId: '780117822962',
+  appId: '1:780117822962:web:e59b408e9f4731e8636f6b'
 };
 
 // Gemini 모델: 앞에서부터 시도, 없어지거나 한도 초과면 다음 모델로
