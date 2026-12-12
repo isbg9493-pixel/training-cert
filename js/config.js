@@ -13,7 +13,7 @@ export const FIREBASE_CONFIG = {
 
 // App Check(reCAPTCHA Enterprise) 사이트 키 — Google Cloud 콘솔 > 보안 > Fraud Defense에서 만든 웹 키.
 // 비워 두면 App Check 없이 동작(이때는 Firebase 콘솔에서 AI Logic의 App Check '적용'을 꺼야 AI가 됨)
-export const APP_CHECK_KEY = '';
+export const APP_CHECK_KEY = '6LeAD0YuAAAAAF7ig1j5zvTIs4WB_Mu7mL_9Nn3r';
 
 // Gemini 모델: 앞에서부터 시도, 없어지거나 한도 초과면 다음 모델로
 export const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
