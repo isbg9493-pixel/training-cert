@@ -1,6 +1,6 @@
 // js/admin.js — 연수취합 담당자 화면 (admin.html?s=학교ID)
 import { configReady, db, ref, get, set, update, push, onValue, ensureAuth, isDenied, serverTimestamp } from './fb.js';
-import { STAFF_CATEGORIES, XLSX_URL } from './config.js';
+import { STAFF_CATEGORIES, XLSX_URL, FIREBASE_CONFIG } from './config.js';
 import {
   $, esc, getParam, store, toast, todayStr, schoolYear, dday, ddayLabel, ddayClass, fmtDate, fmtTime,
   normName, courseScore, TITLE_OK, isTarget, sortStaff, stateBadge, STATE_LABEL, copyText, confirmBox, promptBox,
@@ -136,6 +136,7 @@ function start() {
   sub('status/' + S.sid, 'status', {});
   MA.subscribe(offs, lost);
   setTimeout(syncSchoolList, 1500);   // 정보·설정이 들어온 뒤 학교 목록에 올리기
+  rulesCard(null);   // 규칙이 옛것이면 화면 위에 띠
   app.addEventListener('click', onClick);
   app.addEventListener('change', onChange);
   app.addEventListener('focusout', function () { if (pending) setTimeout(schedule, 300); });
@@ -217,7 +218,14 @@ function render() {
   else if (S.tab === 'courses') app.innerHTML = renderCourses();
   else if (S.tab === 'meetings') app.innerHTML = MA.render();
   else if (S.tab === 'staff') app.innerHTML = renderStaff();
-  else app.innerHTML = renderSettings();
+  else { app.innerHTML = renderSettings(); rulesCard($('#rulesCard')); }
+}
+/* 🛡️ 보안 규칙: 최신인지 확인 + 복사 + Firebase 콘솔 바로가기 (js/rules-card.js). 규칙을 바꾸면 RULES_VER 와 database.rules.json 의 _rv 를 함께 올린다 */
+const RULES_VER = 'r20261213a';
+function rulesCard(el) {
+  if (!window.RulesCard) return;
+  RulesCard.mount({ ver: RULES_VER, projectId: FIREBASE_CONFIG.projectId, dbURL: FIREBASE_CONFIG.databaseURL, card: el || null,
+    get: function (p) { return get(ref(db, p)); } });
 }
 
 function yearSelect() {
@@ -428,7 +436,8 @@ function renderStaff() {
 
 // ─ 설정
 function renderSettings() {
-  return '<div class="card"><h3>학교 이름</h3><div class="row"><input id="schoolNameInput" class="input" style="max-width:320px" maxlength="60" value="' + esc(S.info.name || '') + '">' +
+  return '<div id="rulesCard"></div>' +
+    '<div class="card"><h3>학교 이름</h3><div class="row"><input id="schoolNameInput" class="input" style="max-width:320px" maxlength="60" value="' + esc(S.info.name || '') + '">' +
     '<button class="btn" data-act="saveName">저장</button></div>' +
     '<label class="switch mt"><input type="checkbox" data-act="listShow"' + (S.settings.hideFromList ? '' : ' checked') + '><i></i><span>담당자 화면 첫 학교 목록에 보이기</span></label>' +
     '<p class="muted small mt-s">켜 두면 어느 기기에서든 담당자 화면에서 학교를 골라 관리자 코드로 들어와요. 끄면 이 학교는 목록에 안 보이고 링크로만 들어와요(다른 학교에 우리 학교 이름이 보이는 게 싫을 때).</p></div>' +

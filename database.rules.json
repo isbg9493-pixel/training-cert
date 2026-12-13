@@ -241,6 +241,12 @@
           ".validate": false
         }
       }
+    },
+    "_rv": {
+      "$v": {
+        ".read": "$v === 'r20261213a'",
+        ".write": false
+      }
     }
   }
 }

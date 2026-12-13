@@ -33,6 +33,7 @@
 | `js/register.js` | 서명등록부 A4 인쇄 화면 — **학교 양식**: 「2026. ○○ 연수 등록부」/ 날짜·요일 / 학교명 / 순·성명·직위·서명 2단, 왼쪽 27줄 먼저. 줄 색: 교원 흰색, 행정실·시설·조리 연두(#E2EFDA), 그 밖 직원·강사 노랑(#FFF2CC) |
 | `js/hwpx.js` | 서명등록부 한글(hwpx) 생성 — register.js와 같은 양식, OWPML 직접 작성 + JSZip |
 | `database.rules.json` | 보안 규칙 (Firebase 콘솔에 붙여넣기) |
+| `js/rules-card.js` | 🛡️ 보안 규칙 도우미(자체개발앱 공용): 게시된 규칙이 최신인지(`_rv/{버전}` 읽기) · 규칙 복사 · Firebase 규칙 화면 바로가기 · 예전 규칙이면 화면 위 띠. 담당자 설정 탭 맨 위 |
 
 ## 3. 데이터 구조
 ```
@@ -113,3 +114,7 @@ signState/{sid}/{mid}/{staffId} {uid, at}   ← 교직원이 자기 서명 여�
 - 라이브러리 버전: firebase 12.19.0 (`js/fb.js`), pdfjs-dist 4.10.38 (`js/config.js`).
 - 개인정보: 이수증 원본 미보관, AI 사용은 설정에서 끌 수 있어야 함.
 - App Check: reCAPTCHA Enterprise(Google Cloud Fraud Defense) 점수 기반 웹 키. `config.js`의 `APP_CHECK_KEY`, 초기화는 `fb.js`에서 initializeApp 직후.
+
+## 8. 보안 규칙을 바꿀 때 (2026-12-13)
+- `database.rules.json` 의 `"_rv": {"$v": {".read": "$v === 'r…'"}}` 값과 `js/admin.js` 의 `RULES_VER` 를 **같이** 올린다(예 r20261213a → r20261213b).
+- 그러면 담당자 화면이 '⚠️ 다시 게시 필요' 띠를 띄우고, [규칙 복사] → [Firebase 규칙 열기] → 붙여넣기 → [게시] 로 끝난다.
