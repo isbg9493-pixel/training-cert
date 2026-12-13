@@ -4,7 +4,7 @@ import { STAFF_CATEGORIES, XLSX_URL } from './config.js';
 import {
   $, esc, getParam, store, toast, todayStr, schoolYear, dday, ddayLabel, ddayClass, fmtDate, fmtTime,
   normName, courseScore, TITLE_OK, isTarget, sortStaff, stateBadge, STATE_LABEL, copyText, confirmBox, promptBox,
-  staffLabel, parseStaffLine, inYear
+  staffLabel, parseStaffLine, inYear, findSchoolBox, bindFindSchool
 } from './util.js';
 import { meetingAdmin } from './meeting-admin.js';
 
@@ -28,17 +28,23 @@ function fail(title, msg) {
   $('#topRight').innerHTML = '';
   app.innerHTML = '<div class="card center-box"><h2>' + esc(title) + '</h2><p class="muted">' + msg + '</p></div>';
 }
+function findSchool(title, lead) {
+  $('#topRight').innerHTML = '';
+  app.innerHTML = findSchoolBox(title, lead, 'admin.html', true);
+  bindFindSchool('admin.html');
+}
 function link(page) { return new URL(page + '?s=' + encodeURIComponent(S.sid), location.href).href; }
 
 // ── 시작 & 관리자 확인 ──
 async function init() {
   if (!configReady) return fail('설정이 아직 안 됐어요', '<code>js/config.js</code>에 Firebase 설정값을 넣어 주세요.');
-  if (!S.sid) return fail('학교가 아직 없어요', '처음이라면 <a href="setup.html">학교 만들기</a>부터 해 주세요. 이미 만들었다면 관리자 링크로 접속해 주세요.');
+  if (!S.sid) return findSchool('담당자 화면 들어가기', '이 기기에는 아직 학교가 기억돼 있지 않아요. 학교 기록은 기기가 아니라 인터넷(Firebase)에 저장돼 있으니, <b>담당자 화면 링크</b>(설정 → 링크)나 학교 ID를 넣으면 그대로 이어서 써요.');
   try { S.user = await ensureAuth(); } catch (e) { console.error(e); return fail('접속할 수 없어요', 'Firebase 익명 로그인이 켜져 있는지 확인해 주세요.'); }
   let info = null;
   try { info = (await get(ref(db, 'schools/' + S.sid + '/info'))).val(); } catch (e) { console.error(e); }
-  if (!info) { store.del('lastAdminSid'); return fail('학교를 찾을 수 없어요', '링크를 확인하거나 <a href="setup.html">새로 만들기</a>를 해 주세요.'); }
+  if (!info) { store.del('lastAdminSid'); return findSchool('학교를 찾을 수 없어요', '링크가 잘렸거나 다른 학교 링크일 수 있어요. 담당자 화면 링크를 다시 넣어 주세요.'); }
   S.info = info;
+  store.set('lastAdminSid', S.sid);   // 다음에 이 기기에서 그냥 admin.html 로 들어와도 이 학교로
   $('#schoolName').textContent = info.name + ' · 이수증 모음함';
   checkAdmin();
 }

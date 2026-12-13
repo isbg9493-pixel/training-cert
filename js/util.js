@@ -228,3 +228,30 @@ function rank(p) {
   if (/부장|수석/.test(p)) return 3;
   return 5;
 }
+
+// ── 학교 찾기 (주소에 ?s= 가 없을 때) ──
+// 기기를 바꾸면 이 기기에 학교 기억이 없어서 '학교가 없어요'만 보였다 → 학교를 새로 만드는 일이 생기지 않게,
+// 받은 링크(또는 학교 ID)를 붙여 넣어 들어가게 한다. 학교 기록은 기기가 아니라 Firebase 에 있다.
+export function schoolIdFrom(text) {
+  const t = String(text || '').trim();
+  if (!t) return '';
+  const m = t.match(/[?&]s=([^&#\s]+)/);
+  const id = m ? decodeURIComponent(m[1]) : t;
+  return /^[A-Za-z0-9_-]{3,64}$/.test(id) ? id : '';
+}
+export function findSchoolBox(title, lead, page, withSetup) {
+  return '<div class="card center-box"><h2>' + esc(title) + '</h2><p class="muted">' + lead + '</p>' +
+    '<label class="field mt"><span>받은 링크 또는 학교 ID</span><input id="findS" class="input" autocomplete="off" placeholder="https://…/' + page + '?s=… 를 붙여 넣기"></label>' +
+    '<button id="findGo" class="btn primary mt" style="width:100%">들어가기</button>' +
+    (withSetup ? '<p class="muted small mt">학교를 처음 쓰는 경우에만 <a href="setup.html">학교 만들기</a>를 해 주세요. 이미 만든 학교라면 새로 만들지 말고 위에 링크를 넣어 주세요.</p>' : '') +
+    '</div>';
+}
+export function bindFindSchool(page) {
+  const go = function () {
+    const id = schoolIdFrom($('#findS').value);
+    if (!id) return toast('링크나 학교 ID를 확인해 주세요.', 'err');
+    location.href = page + '?s=' + encodeURIComponent(id);
+  };
+  $('#findGo').onclick = go;
+  $('#findS').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) go(); });
+}

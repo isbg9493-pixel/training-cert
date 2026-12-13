@@ -3,14 +3,14 @@ import { configReady, db, ref, onValue, update, set, push, ensureAuth, isDenied,
 import { extractCertificate, checkFile } from './extract.js';
 import {
   $, esc, getParam, store, toast, todayStr, dday, ddayLabel, ddayClass, fmtDate, fmtTime,
-  normName, courseScore, TITLE_OK, isTarget, sortStaff, stateBadge, confirmBox, staffLabel, guessCategory, inYear, schoolYear
+  normName, courseScore, TITLE_OK, isTarget, sortStaff, stateBadge, confirmBox, staffLabel, guessCategory, inYear, schoolYear, findSchoolBox, bindFindSchool
 } from './util.js';
 import { STAFF_CATEGORIES } from './config.js';
 import { mountMeetings } from './meeting-teacher.js';
 
 const app = $('#app');
 const S = {
-  sid: getParam('s'), user: null, info: null, settings: {}, staff: {}, courses: {},
+  sid: getParam('s') || store.get('lastSid'), user: null, info: null, settings: {}, staff: {}, courses: {},
   me: null, status: {}, statusSubs: {}, reviews: [], preselect: null, loaded: { staff: false, courses: false },
   tab: getParam('tab') === 'meet' ? 'meet' : 'cert', meet: null
 };
@@ -22,7 +22,7 @@ function fail(title, msg) {
 
 async function init() {
   if (!configReady) return fail('설정이 아직 안 됐어요', '<code>js/config.js</code>에 Firebase 설정값을 넣어 주세요.');
-  if (!S.sid) return fail('학교 링크가 필요해요', '담당자 선생님께 받은 <b>제출 링크</b>로 다시 접속해 주세요.');
+  if (!S.sid) { app.innerHTML = findSchoolBox('학교 링크가 필요해요', '담당자 선생님께 받은 <b>제출 링크</b>를 붙여 넣거나, 그 링크로 다시 접속해 주세요. 한 번 들어오면 이 기기가 기억해요.', 'index.html', false); return bindFindSchool('index.html'); }
   try { S.user = await ensureAuth(); } catch (e) {
     console.error(e);
     return fail('접속할 수 없어요', 'Firebase 익명 로그인이 꺼져 있거나 네트워크 문제예요.');
@@ -31,7 +31,8 @@ async function init() {
 
   onValue(ref(db, 'schools/' + S.sid + '/info'), function (snap) {
     S.info = snap.val();
-    if (!S.info) return fail('학교를 찾을 수 없어요', '링크가 정확한지 담당자 선생님께 확인해 주세요.');
+    if (!S.info) { store.del('lastSid'); return fail('학교를 찾을 수 없어요', '링크가 정확한지 담당자 선생님께 확인해 주세요.'); }
+    store.set('lastSid', S.sid);
     $('#schoolName').textContent = S.info.name + ' · 이수증 모음함';
     document.title = S.info.name + ' · 이수증 제출';
   }, function (e) { console.error(e); fail('불러오기 실패', '잠시 후 새로고침해 주세요.'); });
@@ -148,7 +149,7 @@ function renderMain() {
     '<div class="section-title" style="margin-top:0"><h2>내 연수</h2><span class="muted small">필수연수가 먼저 보여요</span></div>' +
     '<div id="courses"></div>' +
     '<div class="section-title"><h2>이수증 올리기</h2></div>' +
-    '<div class="dropzone" id="drop"><b>이수증 파일을 여기에 끌어다 놓거나 클릭해서 고르세요</b>' +
+    '<div class="dropzone" id="drop"><b><span class="pc-only">이수증 파일을 여기에 끌어다 놓거나 클릭해서 고르세요</span><span class="m-only">눌러서 이수증 파일·사진 고르기</span></b>' +
     '<p>PDF · JPG · PNG, 여러 개 한꺼번에 가능 · 연수명을 보고 어느 연수인지 자동으로 맞춰요</p></div>' +
     '<div id="uploadNote"></div>' +
     '<input type="file" id="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" hidden>' +
