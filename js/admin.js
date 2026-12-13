@@ -10,7 +10,7 @@ import { meetingAdmin } from './meeting-admin.js';
 
 const app = $('#app');
 const S = {
-  sid: getParam('s') || store.get('lastAdminSid'), user: null,
+  sid: getParam('s') || (getParam('list') != null ? null : store.get('lastAdminSid')), user: null,
   info: null, settings: {}, staff: {}, courses: {}, subs: {}, status: {},
   tab: 'board', courseId: null, year: schoolYear(), boardView: 'course', filter: 'all', started: false,
   staffYear: null, migrated: false
@@ -28,6 +28,47 @@ function fail(title, msg) {
   $('#topRight').innerHTML = '';
   app.innerHTML = '<div class="card center-box"><h2>' + esc(title) + '</h2><p class="muted">' + msg + '</p></div>';
 }
+/* 🏫 취합 중인 학교 고르기 (2026-12-13): schoolList 에 있는 학교 이름을 보여 주고, 고르면 그 학교 관리자 코드 화면으로.
+   학교 기록은 기기가 아니라 Firebase 에 있으니 기기를 바꿔도 여기서 고르고 코드만 넣으면 된다. */
+async function pickSchool() {
+  $('#topRight').innerHTML = '';
+  app.className = 'wrap';
+  app.innerHTML = '<div class="loading"><div class="spinner"></div>학교 목록을 불러오는 중…</div>';
+  let list = {};
+  try { S.user = S.user || await ensureAuth(); list = (await get(ref(db, 'schoolList'))).val() || {}; }
+  catch (e) { console.warn('학교 목록', e); }
+  const rows = Object.keys(list).map(function (id) { return { id: id, name: String((list[id] || {}).name || '') }; })
+    .filter(function (r) { return r.name; }).sort(function (a, b) { return a.name.localeCompare(b.name, 'ko'); });
+  const last = store.get('lastAdminSid');
+  const item = function (r) {
+    return '<button class="name-btn school-btn" data-pick="' + esc(r.id) + '">' + esc(r.name) + (r.id === last ? ' <small class="muted">· 최근</small>' : '') + '</button>';
+  };
+  app.innerHTML = '<div class="card center-box"><h2>어느 학교의 담당자인가요?</h2>' +
+    '<p class="muted small">학교를 고르고 관리자 코드를 넣으면 들어가요. 학교 기록은 인터넷(Firebase)에 저장돼 있어서 기기를 바꿔도 그대로예요.</p>' +
+    (rows.length > 6 ? '<input id="schoolFind" class="input mt" placeholder="학교 이름 찾기" autocomplete="off">' : '') +
+    '<div id="schoolRows" class="school-list mt">' + (rows.length ? rows.map(item).join('') : '<p class="muted">아직 목록에 있는 학교가 없어요.</p>') + '</div>' +
+    '<details class="mt"><summary class="muted small">목록에 우리 학교가 없어요</summary>' +
+    '<p class="muted small">목록에서 숨긴 학교이거나 예전에 만든 학교예요. 담당자 화면 링크(또는 학교 ID)를 넣어 주세요. 한 번 들어오면 목록에 나와요.</p>' +
+    '<div class="row"><input id="findS" class="input grow" autocomplete="off" placeholder="admin.html?s=… 링크 붙여 넣기"><button id="findGo" class="btn">들어가기</button></div></details>' +
+    '<p class="muted small mt">처음 쓰는 학교라면 <a href="setup.html">학교 만들기</a></p></div>';
+  app.querySelectorAll('[data-pick]').forEach(function (b) { b.onclick = function () { location.href = 'admin.html?s=' + encodeURIComponent(b.dataset.pick); }; });
+  const f = $('#schoolFind');
+  if (f) f.addEventListener('input', function () {
+    const q = f.value.trim();
+    $('#schoolRows').innerHTML = rows.filter(function (r) { return !q || r.name.indexOf(q) >= 0; }).map(item).join('') || '<p class="muted">찾는 학교가 없어요.</p>';
+    app.querySelectorAll('[data-pick]').forEach(function (b) { b.onclick = function () { location.href = 'admin.html?s=' + encodeURIComponent(b.dataset.pick); }; });
+  });
+  bindFindSchool('admin.html');
+}
+/** 이 학교를 목록에 올려 두기 (관리자로 들어올 때마다 이름이 맞는지 확인, '목록에서 숨기기'면 지움) */
+function syncSchoolList() {
+  const want = S.settings.hideFromList ? null : { name: S.info.name, at: Date.now() };
+  get(ref(db, 'schoolList/' + S.sid)).then(function (snap) {
+    const cur = snap.val();
+    if (!want && cur) return set(ref(db, 'schoolList/' + S.sid), null);
+    if (want && (!cur || cur.name !== want.name)) return set(ref(db, 'schoolList/' + S.sid), want);
+  }).catch(function (e) { console.warn('학교 목록 맞추기(규칙을 새로 게시했는지 확인)', e); });
+}
 function findSchool(title, lead) {
   $('#topRight').innerHTML = '';
   app.innerHTML = findSchoolBox(title, lead, 'admin.html', true);
@@ -38,7 +79,7 @@ function link(page) { return new URL(page + '?s=' + encodeURIComponent(S.sid), l
 // ── 시작 & 관리자 확인 ──
 async function init() {
   if (!configReady) return fail('설정이 아직 안 됐어요', '<code>js/config.js</code>에 Firebase 설정값을 넣어 주세요.');
-  if (!S.sid) return findSchool('담당자 화면 들어가기', '이 기기에는 아직 학교가 기억돼 있지 않아요. 학교 기록은 기기가 아니라 인터넷(Firebase)에 저장돼 있으니, <b>담당자 화면 링크</b>(설정 → 링크)나 학교 ID를 넣으면 그대로 이어서 써요.');
+  if (!S.sid || getParam('list') != null) return pickSchool();
   try { S.user = await ensureAuth(); } catch (e) { console.error(e); return fail('접속할 수 없어요', 'Firebase 익명 로그인이 켜져 있는지 확인해 주세요.'); }
   let info = null;
   try { info = (await get(ref(db, 'schools/' + S.sid + '/info'))).val(); } catch (e) { console.error(e); }
@@ -66,7 +107,8 @@ function renderLogin() {
   app.innerHTML = '<div class="card center-box"><h2>담당자 확인</h2><p class="muted small">' + esc(S.info.name) +
     '의 관리자 코드를 입력해 주세요. 이 컴퓨터에서는 한 번만 입력하면 돼요.</p>' +
     '<input id="code" class="input mt" type="password" placeholder="관리자 코드" autocomplete="off">' +
-    '<button id="go" class="btn primary mt" style="width:100%">들어가기</button></div>';
+    '<button id="go" class="btn primary mt" style="width:100%">들어가기</button>' +
+    '<p class="muted small mt"><a href="admin.html?list">← 다른 학교 고르기</a></p></div>';
   const go = async function () {
     const code = $('#code').value.trim();
     if (code.length < 4) return toast('코드를 확인해 주세요.', 'err');
@@ -93,6 +135,7 @@ function start() {
   sub('submissions/' + S.sid, 'subs', {});
   sub('status/' + S.sid, 'status', {});
   MA.subscribe(offs, lost);
+  setTimeout(syncSchoolList, 1500);   // 정보·설정이 들어온 뒤 학교 목록에 올리기
   app.addEventListener('click', onClick);
   app.addEventListener('change', onChange);
   app.addEventListener('focusout', function () { if (pending) setTimeout(schedule, 300); });
@@ -386,7 +429,9 @@ function renderStaff() {
 // ─ 설정
 function renderSettings() {
   return '<div class="card"><h3>학교 이름</h3><div class="row"><input id="schoolNameInput" class="input" style="max-width:320px" maxlength="60" value="' + esc(S.info.name || '') + '">' +
-    '<button class="btn" data-act="saveName">저장</button></div></div>' +
+    '<button class="btn" data-act="saveName">저장</button></div>' +
+    '<label class="switch mt"><input type="checkbox" data-act="listShow"' + (S.settings.hideFromList ? '' : ' checked') + '><i></i><span>담당자 화면 첫 학교 목록에 보이기</span></label>' +
+    '<p class="muted small mt-s">켜 두면 어느 기기에서든 담당자 화면에서 학교를 골라 관리자 코드로 들어와요. 끄면 이 학교는 목록에 안 보이고 링크로만 들어와요(다른 학교에 우리 학교 이름이 보이는 게 싫을 때).</p></div>' +
     '<div class="card"><h3>교직원 화면에 쓰는 학년도</h3><div class="row"><select class="input" style="width:160px" data-act="activeYearSel">' + years().map(function (v) {
       return '<option value="' + v + '"' + (v === activeYear() ? ' selected' : '') + '>' + v + '학년도</option>';
     }).join('') + '</select><span class="muted small">교직원이 이름을 고를 때 이 학년도 명단이 보여요. 3월에 새 학년도 명단을 만든 뒤 바꿔 주세요.</span></div></div>' +
@@ -406,6 +451,7 @@ function renderSettings() {
 function onChange(e) {
   const t = e.target;
   if (t.dataset.act === 'year') { S.year = Number(t.value); S.courseId = null; render(); return; }
+  if (t.dataset.act === 'listShow') { S.settings.hideFromList = !t.checked; set(ref(db, 'schools/' + S.sid + '/settings/hideFromList'), !t.checked).then(function () { syncSchoolList(); toast(t.checked ? '학교 목록에 보여요.' : '학교 목록에서 숨겼어요. 링크로만 들어와요.', 'ok'); }, errToast); return; }
   if (t.dataset.act === 'ai') { set(ref(db, 'schools/' + S.sid + '/settings/aiEnabled'), t.checked).then(function () { toast(t.checked ? 'AI 인식을 켰어요.' : 'AI 인식을 껐어요.', 'ok'); }, errToast); return; }
   if (t.dataset.staffName) {
     const name = t.value.trim(), id = t.dataset.staffName;
@@ -689,7 +735,7 @@ async function deleteStaff(id) {
 function saveSchoolName() {
   const name = $('#schoolNameInput').value.trim();
   if (!name) return toast('학교 이름을 입력해 주세요.', 'err');
-  update(ref(db, 'schools/' + S.sid + '/info'), { name: name }).then(function () { toast('저장했어요.', 'ok'); }, errToast);
+  update(ref(db, 'schools/' + S.sid + '/info'), { name: name }).then(function () { toast('저장했어요.', 'ok'); S.info.name = name; syncSchoolList(); }, errToast);
 }
 async function changeCode() {
   const a = $('#code1').value.trim(), b = $('#code2').value.trim();

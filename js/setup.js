@@ -38,6 +38,7 @@ async function create() {
     await set(ref(db, 'schoolSecrets/' + sid + '/adminCode'), a);
     await set(ref(db, 'schools/' + sid + '/admins/' + user.uid), a);
     await set(ref(db, 'schools/' + sid + '/settings'), { aiEnabled: true });
+    try { await set(ref(db, 'schoolList/' + sid), { name: name, at: Date.now() }); } catch (e) { console.warn('학교 목록', e); }   // 담당자 화면 첫 목록
     if (me) await set(push(ref(db, 'schools/' + sid + '/staff')), { name: me, category: STAFF_CATEGORIES[0], order: Date.now() });
     store.set('lastAdminSid', sid);
     renderDone(sid, name);

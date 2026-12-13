@@ -227,6 +227,20 @@
           }
         }
       }
+    },
+    "schoolList": {
+      ".read": "auth != null",
+      "$sid": {
+        ".write": "auth != null && ((auth != null && root.child('schoolSecrets/'+$sid+'/adminCode').exists() && root.child('schools/'+$sid+'/admins/'+auth.uid).val() === root.child('schoolSecrets/'+$sid+'/adminCode').val()) || (!data.exists() && root.child('schools/'+$sid+'/info/owner').val() === auth.uid))",
+        ".validate": "newData.hasChildren(['name']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 60",
+        "name": {},
+        "at": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     }
   }
 }

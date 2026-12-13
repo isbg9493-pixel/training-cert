@@ -8,7 +8,8 @@
   휴대폰(≤760px): 한 칸으로 쌓기, 탭·표는 옆으로 밀기, 단추 44px, 입력 글씨 16px, 창은 아래에서 올라옴, 업로드 문구는 '눌러서 고르기'(`.pc-only`/`.m-only`). 태블릿(761~1023px): min-width 해제.
   점검: 가짜 fb.js(메모리 데이터)를 Playwright route 로 끼워 390·820·1280px 로 모든 화면을 찍고 가로 넘침 0 확인.
 - **학교 기록은 기기가 아니라 Firebase 에 있다.** 기기에는 마지막 학교 ID(`lastAdminSid`·`lastSid`)만 기억. 새 기기에서 `?s=` 없이 열면
-  '학교 만들기'가 아니라 **링크·학교 ID 붙여넣기 칸**이 나온다(`util.findSchoolBox`) → 새 학교를 또 만드는 실수 방지. 담당자는 그 기기에서 관리자 코드를 한 번 넣으면 됨.
+  담당자 화면은 **'어느 학교의 담당자인가요?' 학교 목록**(schoolList)이 나와 고르면 관리자 코드 화면으로(`admin.js pickSchool`, `admin.html?list` 로도). 목록에 없으면 링크·학교 ID 붙여넣기. 교직원 화면은 링크 붙여넣기 칸(`util.findSchoolBox`). → 새 학교를 또 만드는 실수 방지.
+  목록은 이 Firebase 를 쓰는 모든 학교 이름이 보인다 → 설정에서 '학교 목록에 보이기'를 끌 수 있음.
 - 배포: GitHub Pages (설치 없는 정적 웹). 빌드 도구 없음, ES Module + CDN.
 - 백엔드: Firebase Realtime Database + 익명 로그인 + Firebase AI Logic(Gemini Developer API, Spark 무료 요금제).
 - 원본 이수증 파일은 **어디에도 저장하지 않는다.** 브라우저에서 읽고 결과 값만 DB에 저장.
@@ -35,9 +36,10 @@
 
 ## 3. 데이터 구조
 ```
+schoolList/{sid}          {name, at}   ← 담당자 화면 첫 '학교 고르기' 목록(로그인한 누구나 읽기). 만들 때·관리자가 들어올 때 올림, settings.hideFromList 면 지움
 schools/{sid}/info        {name, owner(uid), createdAt}
 schools/{sid}/admins/{uid} = 관리자 코드 문자열   ← 규칙이 비밀 코드와 비교
-schools/{sid}/settings    {aiEnabled(bool), activeYear(교직원 화면에 쓰는 학년도)}
+schools/{sid}/settings    {aiEnabled(bool), activeYear(교직원 화면에 쓰는 학년도), hideFromList(학교 목록에서 숨기기)}
 schools/{sid}/staff/{staffId}   {name, position(직위·직책), category(교원/직원/계약제교직원/교육활동참여자),
                                  order(연번, 1~999), years{2026:true, 2027:true}(학년도 명단),
                                  selfAdded, addedBy(uid)}   ← 교직원이 스스로 추가하면 selfAdded:true
